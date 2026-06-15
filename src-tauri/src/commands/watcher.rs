@@ -2,14 +2,14 @@ use crate::commands::window_guard::require_main;
 use crate::state::{AppState, SuppressionEntry};
 use dashmap::DashMap;
 use notify::RecursiveMode;
-use notify_debouncer_full::{new_debouncer, DebounceEventResult, Debouncer, NoCache};
+use notify_debouncer_full::{new_debouncer, DebounceEventResult, Debouncer, FileIdMap};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, State, WebviewWindow};
 
 pub struct WatcherState {
-    pub debouncer: Mutex<Option<Debouncer<notify::RecommendedWatcher, NoCache>>>,
+    pub debouncer: Mutex<Option<Debouncer<notify::RecommendedWatcher, FileIdMap>>>,
     pub watched_paths: DashMap<PathBuf, ()>,
     pub watched_dirs: DashMap<PathBuf, u32>,
 }
