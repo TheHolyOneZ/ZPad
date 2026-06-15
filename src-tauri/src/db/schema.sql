@@ -1,0 +1,24 @@
+CREATE TABLE IF NOT EXISTS recents (
+    path TEXT PRIMARY KEY,
+    last_opened_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS pins (
+    id INTEGER PRIMARY KEY,
+    uuid TEXT UNIQUE NOT NULL,
+    content TEXT NOT NULL DEFAULT '',
+    x INTEGER NOT NULL DEFAULT 100,
+    y INTEGER NOT NULL DEFAULT 100,
+    w INTEGER NOT NULL DEFAULT 400,
+    h INTEGER NOT NULL DEFAULT 300,
+    opacity REAL NOT NULL DEFAULT 0.9,
+    always_on_top INTEGER NOT NULL DEFAULT 1,
+    origin_buffer_uuid TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);

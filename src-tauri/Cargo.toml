@@ -1,0 +1,51 @@
+[package]
+name = "zpad"
+version = "0.1.0"
+description = "Modern cross-platform notepad replacement"
+authors = []
+edition = "2021"
+
+[lib]
+name = "zpad_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-opener = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
+tauri-plugin-os = "2"
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "sync", "signal"] }
+
+notify = "8"
+notify-debouncer-full = "0.5"
+
+encoding_rs = "0.8"
+rusqlite = { version = "0.31", features = ["bundled"] }
+dashmap = "6"
+blake3 = "1"
+
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+getrandom = "0.2"
+
+[patch.crates-io]
+cookie = { path = "vendor/cookie" }
+tauri-utils = { path = "vendor/tauri-utils" }
+time = { path = "vendor/time" }
+
+[profile.release]
+panic = "abort"
+lto = "fat"
+codegen-units = 1
+strip = true
+opt-level = "z"
