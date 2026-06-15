@@ -2,14 +2,14 @@ use crate::commands::window_guard::require_main;
 use crate::state::{AppState, SuppressionEntry};
 use dashmap::DashMap;
 use notify::RecursiveMode;
-use notify_debouncer_full::{new_debouncer, DebounceEventResult, Debouncer, FileIdMap};
+use notify_debouncer_full::{new_debouncer_opt, DebounceEventResult, Debouncer, NoCache};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, State, WebviewWindow};
 
 pub struct WatcherState {
-    pub debouncer: Mutex<Option<Debouncer<notify::RecommendedWatcher, FileIdMap>>>,
+    pub debouncer: Mutex<Option<Debouncer<notify::RecommendedWatcher, NoCache>>>,
     pub watched_paths: DashMap<PathBuf, ()>,
     pub watched_dirs: DashMap<PathBuf, u32>,
 }
@@ -18,7 +18,7 @@ pub fn init_watcher(
     app_handle: AppHandle,
     suppressions: Arc<DashMap<PathBuf, SuppressionEntry>>,
 ) -> Result<WatcherState, String> {
-    let debouncer = new_debouncer(
+    let debouncer = new_debouncer_opt::<_, NoCache>(
         Duration::from_millis(250),
         None,
         move |result: DebounceEventResult| match result {
@@ -55,6 +55,8 @@ pub fn init_watcher(
                 }
             }
         },
+        NoCache,
+        notify::Config::default(),
     )
     .map_err(|e| format!("Failed to create watcher: {e}"))?;
 

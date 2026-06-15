@@ -108,6 +108,7 @@ pub async fn update_shadow_state(
 }
 
 
+#[cfg_attr(not(unix), allow(dead_code))]
 pub fn flush_shadow_map_to_disk_sync(app: &AppHandle) {
     let state = match app.try_state::<AppState>() {
         Some(s) => s,

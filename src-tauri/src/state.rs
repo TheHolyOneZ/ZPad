@@ -10,6 +10,7 @@ pub struct SuppressionEntry {
 }
 
 #[derive(Clone)]
+#[allow(dead_code)]
 pub struct ShadowEntry {
     pub content: String,
     pub origin_path: Option<String>,
