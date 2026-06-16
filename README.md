@@ -43,7 +43,7 @@ Pre-built binaries are available exclusively on the **[ZPad website](https://zpa
 **Prerequisites:** [Rust](https://rustup.rs) (stable), [Node.js 20+](https://nodejs.org), [pnpm](https://pnpm.io)
 
 ```sh
-git clone https://github.com/your-org/zpad.git
+git clone https://github.com/TheHolyOneZ/ZPad.git
 cd zpad
 pnpm install
 pnpm tauri build
@@ -1353,3 +1353,12 @@ You are free to use, study, modify, and distribute ZPad under the terms of that 
 ---
 
 *Built with [Tauri](https://tauri.app) · [CodeMirror 6](https://codemirror.net) · [React 19](https://react.dev)*
+
+---
+
+## Credits
+
+| | |
+|---|---|
+| **[TheHolyOneZ](https://github.com/TheHolyOneZ)** | Built the entire application — architecture, Rust backend, UI, design system, and everything in between |
+| **[Claude](https://claude.ai)** (Anthropic) | Authored this README |
