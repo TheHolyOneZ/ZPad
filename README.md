@@ -19,37 +19,78 @@ ZPad is a lightweight yet feature-rich native desktop text editor built on Tauri
 
 ---
 
+<div align="center">
+  <img src="preview.png" alt="ZPad — Markdown Showcase with split editor" width="860" />
+</div>
+
+---
+
+## Get ZPad
+
+### Download pre-built installers
+
+Pre-built binaries are available exclusively on the **[ZPad website](https://zpad.app)**. The GitHub Releases page contains changelogs and source archives only — no binary downloads.
+
+| Platform | File |
+|----------|------|
+| Windows | `ZPad_0.1.0_x64-setup.exe` · `ZPad_0.1.0_x64_en-US.msi` |
+| macOS Apple Silicon | `ZPad_0.1.0_aarch64.dmg` |
+| macOS Intel x64 | `ZPad_0.1.0_x64.dmg` |
+| Linux | `ZPad_0.1.0_amd64.AppImage` · `.deb` · `.rpm` |
+
+### Build from source
+
+**Prerequisites:** [Rust](https://rustup.rs) (stable), [Node.js 20+](https://nodejs.org), [pnpm](https://pnpm.io)
+
+```sh
+git clone https://github.com/your-org/zpad.git
+cd zpad
+pnpm install
+pnpm tauri build
+```
+
+For a live dev session with hot-reload:
+
+```sh
+pnpm tauri dev
+```
+
+The release binary ends up in `src-tauri/target/release/`.
+
+---
+
 ## Table of Contents
 
-1. [What is ZPad?](#what-is-zpad)
-2. [Why ZPad?](#why-zpad)
-3. [Feature Highlights](#feature-highlights)
-4. [Installation](#installation)
-5. [First Launch & Onboarding Tour](#first-launch--onboarding-tour)
-6. [The Interface at a Glance](#the-interface-at-a-glance)
-7. [Tab Bar](#tab-bar)
-8. [The Editor](#the-editor)
-9. [File Management](#file-management)
-10. [Tabs & Split Panes](#tabs--split-panes)
-11. [Markdown Preview](#markdown-preview)
-12. [Floating Pins](#floating-pins)
-13. [Mention Links — File References](#mention-links--file-references)
-14. [Distraction-Free Mode](#distraction-free-mode)
-15. [Find & Search](#find--search)
-16. [File Comparison (Diff View)](#file-comparison-diff-view)
-17. [Appearance & Themes](#appearance--themes)
-18. [Status Bar Reference](#status-bar-reference)
-19. [Keyboard Shortcuts](#keyboard-shortcuts)
-20. [Encoding & Line Endings](#encoding--line-endings)
-21. [Auto-Save & Crash Recovery](#auto-save--crash-recovery)
-22. [Large File Support](#large-file-support)
-23. [System Integration](#system-integration)
-24. [Platform Notes](#platform-notes)
-25. [Settings Overview](#settings-overview)
-26. [How ZPad Compares](#how-zpad-compares)
-27. [FAQ & Troubleshooting](#faq--troubleshooting)
-28. [Tech Stack](#tech-stack)
-29. [Licence](#licence)
+1. [Get ZPad](#get-zpad)
+2. [What is ZPad?](#what-is-zpad)
+3. [Why ZPad?](#why-zpad)
+4. [Feature Highlights](#feature-highlights)
+5. [Installation](#installation)
+6. [First Launch & Onboarding Tour](#first-launch--onboarding-tour)
+7. [The Interface at a Glance](#the-interface-at-a-glance)
+8. [Tab Bar](#tab-bar)
+9. [The Editor](#the-editor)
+10. [File Management](#file-management)
+11. [Tabs & Split Panes](#tabs--split-panes)
+12. [Markdown Preview](#markdown-preview)
+13. [Floating Pins](#floating-pins)
+14. [Mention Links — File References](#mention-links--file-references)
+15. [Distraction-Free Mode](#distraction-free-mode)
+16. [Find & Search](#find--search)
+17. [File Comparison (Diff View)](#file-comparison-diff-view)
+18. [Appearance & Themes](#appearance--themes)
+19. [Status Bar Reference](#status-bar-reference)
+20. [Keyboard Shortcuts](#keyboard-shortcuts)
+21. [Encoding & Line Endings](#encoding--line-endings)
+22. [Auto-Save & Crash Recovery](#auto-save--crash-recovery)
+23. [Large File Support](#large-file-support)
+24. [System Integration](#system-integration)
+25. [Platform Notes](#platform-notes)
+26. [Settings Overview](#settings-overview)
+27. [How ZPad Compares](#how-zpad-compares)
+28. [FAQ & Troubleshooting](#faq--troubleshooting)
+29. [Tech Stack](#tech-stack)
+30. [Licence](#licence)
 
 ---
 
