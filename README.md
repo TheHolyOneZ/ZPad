@@ -74,7 +74,7 @@ ZPad is **not** a code editor with language servers, linting, or a plugin ecosys
 |---------|--------------|
 | System notepad is too basic | Full editor: tabs, splits, cross-tab search, go-to-line |
 | Notepad++ doesn't run on macOS or Linux | Native app on all three platforms |
-| Cross-platform editors (Obsidian, VS Code) are Electron — heavy and slow | Tauri/Rust: ~10 MB binary, sub-second cold start, ~40 MB RAM idle |
+| Cross-platform editors (Obsidian, VS Code) are Electron — heavy and slow | Tauri/Rust: ~5–7 MB installer, sub-second cold start, ~40 MB RAM idle |
 | Notes live in the cloud — you lose control | Everything is a plain text file on your disk. No accounts, no sync, no telemetry. |
 | You lose work when the app crashes | Shadow-save writes your text every 150 ms and restores it automatically on restart |
 | Session restore means re-opening all your files manually | ZPad reopens your last set of named files automatically on every launch |
@@ -1195,7 +1195,7 @@ All settings take effect immediately. There is no save button and no restart req
 | macOS | ✓ | ✗ | ✓ | ✓ | ✗ |
 | Linux | ✓ | ✗ | ✓ | ✓ | ✗ |
 | Native (not Electron) | ✓ | ✓ | ✗ | ✗ | ✓ |
-| Binary size | ~10 MB | ~5 MB | ~250 MB | ~350 MB | Inbox |
+| Binary size | ~5–7 MB | ~5 MB | ~250 MB | ~350 MB | Inbox |
 | Auto-save + crash recovery | ✓ | ✗ | Partial | Partial | ✗ |
 | Session restore | ✓ | ✓ | ✓ | ✓ | ✗ |
 | Split-screen panes | ✓ | ✓ | ✗ | ✓ | ✗ |

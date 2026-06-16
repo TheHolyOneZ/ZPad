@@ -18,7 +18,7 @@ pub fn init_watcher(
     app_handle: AppHandle,
     suppressions: Arc<DashMap<PathBuf, SuppressionEntry>>,
 ) -> Result<WatcherState, String> {
-    let debouncer = new_debouncer_opt::<_, NoCache>(
+    let debouncer = new_debouncer_opt::<_, notify::RecommendedWatcher, NoCache>(
         Duration::from_millis(250),
         None,
         move |result: DebounceEventResult| match result {
