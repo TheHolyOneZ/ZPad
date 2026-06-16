@@ -29,7 +29,7 @@ ZPad is a lightweight yet feature-rich native desktop text editor built on Tauri
 
 ### Download pre-built installers
 
-Pre-built binaries are available exclusively on the **[ZPad website](https://zpad.app)**. The GitHub Releases page contains changelogs and source archives only — no binary downloads.
+Pre-built binaries are available exclusively on the **[ZPad website](https://zsync.eu/zpad/)**. The GitHub Releases page contains changelogs and source archives only — no binary downloads.
 
 | Platform | File |
 |----------|------|
@@ -149,7 +149,7 @@ ZPad is **not** a code editor with language servers, linting, or a plugin ecosys
 
 ## Installation
 
-Pre-built installers for Windows, macOS, and Linux are available exclusively on the **[ZPad website](https://zpad.app)**. The GitHub repository is used for source code and changelogs only — there are no binary downloads on the GitHub Releases page.
+Pre-built installers for Windows, macOS, and Linux are available exclusively on the **[ZPad website](https://zsync.eu/zpad/)**. The GitHub repository is used for source code and changelogs only — there are no binary downloads on the GitHub Releases page.
 
 | Platform | Installer |
 |----------|-----------|
