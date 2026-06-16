@@ -74,7 +74,7 @@ ZPad is **not** a code editor with language servers, linting, or a plugin ecosys
 |---------|--------------|
 | System notepad is too basic | Full editor: tabs, splits, cross-tab search, go-to-line |
 | Notepad++ doesn't run on macOS or Linux | Native app on all three platforms |
-| Cross-platform editors (Obsidian, VS Code) are Electron — heavy and slow | Tauri/Rust: ~5–7 MB installer, sub-second cold start, ~40 MB RAM idle |
+| Cross-platform editors (Obsidian, VS Code) are Electron — heavy and slow | Tauri/Rust: ~5–7 MB installer, sub-second cold start, ~150–200 MB RAM footprint |
 | Notes live in the cloud — you lose control | Everything is a plain text file on your disk. No accounts, no sync, no telemetry. |
 | You lose work when the app crashes | Shadow-save writes your text every 150 ms and restores it automatically on restart |
 | Session restore means re-opening all your files manually | ZPad reopens your last set of named files automatically on every launch |
@@ -108,15 +108,16 @@ ZPad is **not** a code editor with language servers, linting, or a plugin ecosys
 
 ## Installation
 
-Builds for Windows, macOS, and Linux are available on the [Releases](https://github.com/your-org/zpad/releases) page.
+Pre-built installers for Windows, macOS, and Linux are available exclusively on the **[ZPad website](https://zpad.app)**. The GitHub repository is used for source code and changelogs only — there are no binary downloads on the GitHub Releases page.
 
 | Platform | Installer |
 |----------|-----------|
-| Windows | `ZPad_x64-setup.exe` (NSIS installer) |
-| macOS | `ZPad.dmg` |
-| Linux (Debian / Ubuntu) | `zpad_amd64.deb` |
-| Linux (Fedora / RHEL) | `zpad_x86_64.rpm` |
-| Linux (universal) | `ZPad_x86_64.AppImage` |
+| Windows | `ZPad_x64-setup.exe` (NSIS installer) or `.msi` |
+| macOS Apple Silicon | `ZPad_aarch64.dmg` |
+| macOS Intel x64 | `ZPad_x64.dmg` |
+| Linux (Debian / Ubuntu) | `ZPad_amd64.deb` |
+| Linux (Fedora / RHEL) | `ZPad-x86_64.rpm` |
+| Linux (universal) | `ZPad_amd64.AppImage` |
 
 No runtime, virtual machine, or language installation is required. ZPad is fully self-contained.
 
@@ -1195,10 +1196,10 @@ All settings take effect immediately. There is no save button and no restart req
 | macOS | ✓ | ✗ | ✓ | ✓ | ✗ |
 | Linux | ✓ | ✗ | ✓ | ✓ | ✗ |
 | Native (not Electron) | ✓ | ✓ | ✗ | ✗ | ✓ |
-| Binary size | ~5–7 MB | ~5 MB | ~250 MB | ~350 MB | Inbox |
-| Auto-save + crash recovery | ✓ | ✗ | Partial | Partial | ✗ |
+| Installer size | ~5–7 MB | ~5 MB | ~95 MB | ~100 MB | Inbox |
+| Auto-save + crash recovery | ✓ | Partial | Partial | Partial | ✗ |
 | Session restore | ✓ | ✓ | ✓ | ✓ | ✗ |
-| Split-screen panes | ✓ | ✓ | ✗ | ✓ | ✗ |
+| Split-screen panes | ✓ | ✓ | ✓ | ✓ | ✗ |
 | Live Markdown preview | ✓ | ✗ | ✓ | Extension | ✗ |
 | Math (KaTeX) in preview | ✓ | ✗ | ✓ | Extension | ✗ |
 | Mermaid diagrams in preview | ✓ | ✗ | ✓ | Extension | ✗ |
