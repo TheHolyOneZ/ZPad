@@ -1,37 +1,133 @@
 mod commands;
 mod db;
+mod launch;
 mod state;
 
-use std::path::Path;
 use std::sync::Arc;
 use tauri::{Emitter, Manager};
 
+fn queue_launch_paths(app: &tauri::AppHandle, paths: Vec<String>) {
+    if paths.is_empty() {
+        return;
+    }
+    if let Some(queue) = app.try_state::<launch::LaunchQueue>() {
+        queue.push_all(paths);
+    }
+    let _ = app.emit("launch-paths", ());
+}
 
-fn validate_cli_path(raw: &str) -> Option<String> {
-    if raw.is_empty() || raw.contains('\0') {
-        return None;
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+fn opened_paths(event: &tauri::RunEvent) -> Vec<String> {
+    match event {
+        tauri::RunEvent::Opened { urls } => urls
+            .iter()
+            .filter_map(|u| u.to_file_path().ok())
+            .filter_map(|p| launch::resolve_existing_file(&p))
+            .collect(),
+        _ => Vec::new(),
     }
-    let p = Path::new(raw);
-    let meta = std::fs::metadata(p).ok()?;
-    if !meta.is_file() {
-        return None;
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
+fn opened_paths(_event: &tauri::RunEvent) -> Vec<String> {
+    Vec::new()
+}
+
+#[tauri::command]
+fn window_opaque() -> bool {
+    !commands::platform::supports_transparent_windows()
+}
+
+const MENU_QUIT: &str = "zp-quit";
+const MENU_ABOUT: &str = "zp-about";
+
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn build_macos_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+
+    let about = MenuItem::with_id(app, MENU_ABOUT, "About ZPad", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, MENU_QUIT, "Quit ZPad", true, Some("CmdOrCtrl+Q"))?;
+    let app_menu = Submenu::with_items(
+        app,
+        "ZPad",
+        true,
+        &[
+            &about,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::services(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::hide(app, None)?,
+            &PredefinedMenuItem::hide_others(app, None)?,
+            &PredefinedMenuItem::show_all(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &quit,
+        ],
+    )?;
+    let edit_menu = Submenu::with_items(
+        app,
+        "Edit",
+        true,
+        &[
+            &PredefinedMenuItem::undo(app, None)?,
+            &PredefinedMenuItem::redo(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::cut(app, None)?,
+            &PredefinedMenuItem::copy(app, None)?,
+            &PredefinedMenuItem::paste(app, None)?,
+            &PredefinedMenuItem::select_all(app, None)?,
+        ],
+    )?;
+    let view_menu = Submenu::with_items(
+        app,
+        "View",
+        true,
+        &[&PredefinedMenuItem::fullscreen(app, None)?],
+    )?;
+    let window_menu = Submenu::with_items(
+        app,
+        "Window",
+        true,
+        &[
+            &PredefinedMenuItem::minimize(app, None)?,
+            &PredefinedMenuItem::maximize(app, None)?,
+        ],
+    )?;
+    Menu::with_items(app, &[&app_menu, &edit_menu, &view_menu, &window_menu])
+}
+
+fn handle_app_menu(app: &tauri::AppHandle, id: &str) {
+    match id {
+        MENU_QUIT => match app.get_webview_window("main") {
+            Some(w) => {
+                let _ = w.show();
+                let _ = w.set_focus();
+                let _ = w.close();
+            }
+            None => app.exit(0),
+        },
+        MENU_ABOUT => {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+            let _ = app.emit("menu:about", ());
+        }
+        _ => {}
     }
-    if meta.len() > 50_000_000 {
-        return None;
-    }
-    let canon = std::fs::canonicalize(p).ok()?;
-    Some(canon.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn take_launch_paths(queue: tauri::State<'_, launch::LaunchQueue>) -> Vec<String> {
+    queue.take()
 }
 
 fn setup_app(
     app: &mut tauri::App,
     suppressions: Arc<dashmap::DashMap<std::path::PathBuf, state::SuppressionEntry>>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-
     let watcher_state = commands::watcher::init_watcher(app.handle().clone(), suppressions)
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+        .map_err(std::io::Error::other)?;
     app.manage(watcher_state);
-
 
     {
         use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -39,7 +135,6 @@ fn setup_app(
 
         let open_item = MenuItem::with_id(app, "open", "Open ZPad", true, None::<&str>)?;
         let new_item = MenuItem::with_id(app, "new", "New Tab", true, None::<&str>)?;
-
 
         let recents_submenu = Submenu::with_id(app, "recents", "Recent Files", true)?;
         let recent_paths: Vec<String> = {
@@ -53,7 +148,10 @@ fn setup_app(
                     .ok()
                     .map(|mut s| {
                         s.query_map([], |row| row.get(0))
-                            .into_iter().flatten().flatten().collect()
+                            .into_iter()
+                            .flatten()
+                            .flatten()
+                            .collect()
                     })
                     .unwrap_or_default()
             } else {
@@ -74,13 +172,20 @@ fn setup_app(
 
         let sep = PredefinedMenuItem::separator(app)?;
         let quit_item = MenuItem::with_id(app, "quit", "Quit ZPad", true, None::<&str>)?;
-        let menu = Menu::with_items(app, &[&open_item, &new_item, &recents_submenu, &sep, &quit_item])?;
+        let menu = Menu::with_items(
+            app,
+            &[&open_item, &new_item, &recents_submenu, &sep, &quit_item],
+        )?;
 
         let h1 = app.handle().clone();
         let h2 = app.handle().clone();
 
         TrayIconBuilder::with_id("main-tray")
-            .icon(app.default_window_icon().ok_or("No default app icon configured")?.clone())
+            .icon(
+                app.default_window_icon()
+                    .ok_or("No default app icon configured")?
+                    .clone(),
+            )
             .tooltip("ZPad")
             .menu(&menu)
             .on_menu_event(move |_tray, event| {
@@ -126,7 +231,6 @@ fn setup_app(
             .build(app)?;
     }
 
-
     {
         use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
@@ -144,30 +248,29 @@ fn setup_app(
         if let Err(primary_err) = primary {
             tracing::warn!("Primary global shortcut registration failed: {primary_err}. Falling back to Ctrl+Shift+Period.");
             let h_fallback = app.handle().clone();
-            let fallback = gs.on_shortcut("CmdOrControl+Shift+Period", move |_app, _shortcut, event| {
-                if event.state() == ShortcutState::Pressed {
-                    if let Some(w) = h_fallback.get_webview_window("main") {
-                        let _ = w.unminimize();
-                        let _ = w.show();
-                        let _ = w.set_focus();
+            let fallback = gs.on_shortcut(
+                "CmdOrControl+Shift+Period",
+                move |_app, _shortcut, event| {
+                    if event.state() == ShortcutState::Pressed {
+                        if let Some(w) = h_fallback.get_webview_window("main") {
+                            let _ = w.unminimize();
+                            let _ = w.show();
+                            let _ = w.set_focus();
+                        }
                     }
-                }
-            });
+                },
+            );
             if let Err(fallback_err) = fallback {
                 tracing::warn!("Fallback global shortcut registration failed: {fallback_err}. Continuing without a global shortcut.");
             }
         }
     }
 
-
     if let Some(main) = app.get_webview_window("main") {
-
-
         let opaque = !commands::platform::supports_transparent_windows();
-        let _ = main.eval(&format!(
+        let _ = main.eval(format!(
             "window.__ZPAD_OPAQUE__ = {opaque}; document.documentElement.classList.toggle('zp-opaque', {opaque});"
         ));
-
 
         if let (Ok(pos), Ok(size)) = (main.outer_position(), main.outer_size()) {
             let monitors = main.available_monitors().unwrap_or_default();
@@ -187,7 +290,6 @@ fn setup_app(
         }
     }
 
-
     #[cfg(debug_assertions)]
     {
         use tracing_subscriber::{fmt, EnvFilter};
@@ -196,11 +298,12 @@ fn setup_app(
             .try_init();
     }
 
-
     {
         let db_arc = app.state::<state::AppState>().db.clone();
-        let data_dir = app.path().app_local_data_dir()
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+        let data_dir = app
+            .path()
+            .app_local_data_dir()
+            .map_err(|e| std::io::Error::other(e.to_string()))?;
         let app_handle = app.handle().clone();
 
         tauri::async_runtime::spawn(async move {
@@ -220,9 +323,7 @@ fn setup_app(
                         commands::pins::clear_pins_on_startup(&app_handle, &app_state);
                     }
 
-
                     let _ = app_handle.emit("pins:restored", ());
-
 
                     #[cfg(target_os = "linux")]
                     {
@@ -266,7 +367,6 @@ fn setup_app(
         });
     }
 
-
     #[cfg(unix)]
     {
         let app_handle_sighup = app.handle().clone();
@@ -285,28 +385,31 @@ fn setup_app(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    commands::on_top::prepare_backend();
     let app_state = state::AppState::new();
     let suppressions = app_state.suppressions.clone();
 
     let line_cache: commands::large_file::LineCache = Default::default();
 
-    tauri::Builder::default()
+    let launch_queue = launch::LaunchQueue::default();
+    if let Ok(cwd) = std::env::current_dir() {
+        let args = std::env::args_os().map(|a| a.to_string_lossy().into_owned());
+        launch_queue.push_all(launch::paths_from_args(args, &cwd));
+    }
+
+    let app = tauri::Builder::default()
         .manage(app_state)
         .manage(line_cache)
-        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-
-
+        .manage(launch_queue)
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.unminimize();
                 let _ = w.show();
                 let _ = w.set_focus();
                 let _ = w.request_user_attention(Some(tauri::UserAttentionType::Informational));
             }
-            if args.len() > 1 {
-                if let Some(p) = validate_cli_path(&args[1]) {
-                    let _ = app.emit("open-file", p);
-                }
-            }
+            let base = std::path::PathBuf::from(&cwd);
+            queue_launch_paths(app, launch::paths_from_args(&args, &base));
         }))
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
@@ -314,7 +417,13 @@ pub fn run() {
         .plugin(tauri_plugin_window_state::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_os::init())
+        .on_menu_event(|app, event| handle_app_menu(app, event.id().as_ref()))
         .setup(move |app| {
+            #[cfg(target_os = "macos")]
+            {
+                let menu = build_macos_menu(app.handle())?;
+                app.set_menu(menu)?;
+            }
             setup_app(app, suppressions)?;
             Ok(())
         })
@@ -352,7 +461,13 @@ pub fn run() {
             commands::large_file::index_file,
             commands::large_file::get_lines,
             commands::large_file::read_line_chunk,
+            take_launch_paths,
+            window_opaque,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running ZPad");
+        .build(tauri::generate_context!())
+        .expect("error while building ZPad");
+
+    app.run(|handle, event| {
+        queue_launch_paths(handle, opened_paths(&event));
+    });
 }

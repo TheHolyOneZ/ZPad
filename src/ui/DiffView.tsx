@@ -29,8 +29,8 @@ const baseTheme = EditorView.theme({
   },
   ".cm-lineNumbers .cm-gutterElement": { padding: "0 10px 0 6px", fontSize: "11px" },
   ".cm-activeLineGutter": { background: "transparent" },
-  ".cm-changedLine": { background: "rgba(122,162,255,0.10)" },
-  ".cm-changedText": { background: "rgba(122,162,255,0.28)", borderRadius: "2px" },
+  ".cm-changedLine": { background: "var(--zp-accent-soft)" },
+  ".cm-changedText": { background: "var(--zp-accent-dim)", borderRadius: "2px" },
   ".cm-deletedChunk": { background: "rgba(247,118,142,0.10)" },
   ".cm-deletedText": { background: "rgba(247,118,142,0.26)", borderRadius: "2px" },
 });
@@ -57,7 +57,6 @@ export function DiffView({
   const containerRef = useRef<HTMLDivElement>(null);
   const mvRef = useRef<MergeView | null>(null);
 
-
   const [syncScroll, setSyncScroll] = useState(true);
   const [onlyChanges, setOnlyChanges] = useState(false);
   const [wordWrap, setWordWrap] = useState(true);
@@ -67,7 +66,6 @@ export function DiffView({
     () => countDiffChunks(leftContent, rightContent),
     [leftContent, rightContent],
   );
-
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -97,7 +95,6 @@ export function DiffView({
     };
   }, [leftContent, rightContent, wordWrap, onlyChanges]);
 
-
   function scrollPosIntoView(pos: number) {
     const mv = mvRef.current;
     if (!mv) return;
@@ -106,12 +103,10 @@ export function DiffView({
     const coords = aCoords ?? bCoords;
     if (!coords) return;
 
-
     let containers: HTMLElement[];
     if (syncScroll) {
       containers = [mv.dom];
     } else {
-
       const wrapA = mv.a.dom.closest(".cm-mergeViewEditor") as HTMLElement | null;
       const wrapB = mv.b.dom.closest(".cm-mergeViewEditor") as HTMLElement | null;
       containers = [wrapA, wrapB].filter(Boolean) as HTMLElement[];
@@ -134,14 +129,12 @@ export function DiffView({
     const cmd = dir === "next" ? goToNextChunk : goToPreviousChunk;
     cmd({ state: view.state, dispatch: view.dispatch });
 
-
     requestAnimationFrame(() => {
       scrollPosIntoView(view.state.selection.main.head);
     });
   }
   const goNext = () => jumpChunk("next");
   const goPrev = () => jumpChunk("prev");
-
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -184,7 +177,7 @@ export function DiffView({
             fontSize: 11,
           }}
         >
-          <span style={{ color: "rgb(122,162,255)" }}>+{stats.added}</span>
+          <span style={{ color: "var(--zp-success)" }}>+{stats.added}</span>
           <span style={{ color: "var(--zp-text-3)" }}>·</span>
           <span style={{ color: "rgb(247,118,142)" }}>−{stats.removed}</span>
         </div>
@@ -287,7 +280,7 @@ function ToolBtn({
         borderRadius: 6,
         border: "1px solid transparent",
         borderColor: hover ? "var(--zp-border-strong)" : "transparent",
-        background: hover ? "rgba(255,255,255,0.05)" : "transparent",
+        background: hover ? "var(--zp-hover)" : "transparent",
         color: hover ? "var(--zp-text-1)" : "var(--zp-text-2)",
         fontFamily: "var(--font-ui)",
         fontSize: 11,
@@ -322,7 +315,7 @@ function ToolToggle({
         borderRadius: 6,
         border: "1px solid",
         borderColor: on ? "var(--zp-accent-dim)" : (hover ? "var(--zp-border-strong)" : "transparent"),
-        background: on ? "rgba(122,162,255,0.10)" : (hover ? "rgba(255,255,255,0.05)" : "transparent"),
+        background: on ? "var(--zp-accent-soft)" : (hover ? "var(--zp-hover)" : "transparent"),
         color: on ? accent : (hover ? "var(--zp-text-1)" : "var(--zp-text-2)"),
         fontFamily: "var(--font-ui)",
         fontSize: 11,
@@ -357,21 +350,13 @@ function ToolDivider() {
 }
 
 function DiffPaneLabel({ title, kind }: { title: string; kind: "left" | "right" }) {
-  const accent = kind === "left" ? "rgb(122,162,255)" : "rgb(127,219,140)";
-  const tag = kind === "left" ? "CURRENT" : "COMPARE";
+  const accent = kind === "left" ? "var(--zp-accent)" : "var(--zp-success)";
   return (
     <div
       className="flex items-center flex-1 min-w-0"
       style={{ fontFamily: "var(--font-ui)", paddingLeft: 14, paddingRight: 14, gap: 10 }}
     >
-      <span
-        style={{
-          width: 8, height: 8, borderRadius: 999,
-          background: accent,
-          boxShadow: `0 0 0 3px ${accent.replace("rgb", "rgba").replace(")", ",0.18)")}`,
-          flexShrink: 0,
-        }}
-      />
+      <span style={{ width: 8, height: 8, borderRadius: 2, background: accent, flexShrink: 0 }} />
       <span
         style={{
           color: "var(--zp-text-1)",
@@ -386,20 +371,8 @@ function DiffPaneLabel({ title, kind }: { title: string; kind: "left" | "right" 
       >
         {title}
       </span>
-      <span
-        style={{
-          fontSize: 9,
-          letterSpacing: "0.1em",
-          fontWeight: 600,
-          color: accent,
-          padding: "2px 6px",
-          borderRadius: 4,
-          border: `1px solid ${accent.replace("rgb", "rgba").replace(")", ",0.30)")}`,
-          background: accent.replace("rgb", "rgba").replace(")", ",0.08)"),
-          flexShrink: 0,
-        }}
-      >
-        {tag}
+      <span style={{ fontSize: 12, color: "var(--zp-text-2)", flexShrink: 0 }}>
+        {kind === "left" ? "this tab" : "file on disk"}
       </span>
     </div>
   );
@@ -418,7 +391,7 @@ function CloseButton({ onClose }: { onClose: () => void }) {
         cursor: "pointer",
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.background = "rgba(255,255,255,0.06)";
+        e.currentTarget.style.background = "var(--zp-hover)";
         e.currentTarget.style.color = "var(--zp-text-1)";
       }}
       onMouseLeave={(e) => {

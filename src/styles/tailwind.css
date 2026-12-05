@@ -1,5 +1,8 @@
 @import "tailwindcss";
+@source not "../editor/mentionLinks.ts";
+@source not "../../README.md";
 @import "./glass.css";
+@import "./ui.css";
 
 @theme {
   --color-bg-0: var(--zp-bg-0);
@@ -8,8 +11,12 @@
   --color-text-2: var(--zp-text-2);
   --color-text-3: var(--zp-text-3);
   --color-accent: var(--zp-accent);
-  --font-ui: ui-sans-serif, -apple-system, "Segoe UI Variable", "Inter", "Ubuntu", "Cantarell", "Noto Sans", "DejaVu Sans", sans-serif;
-  --font-mono: ui-monospace, "JetBrains Mono", "SF Mono", "Cascadia Code", Consolas, "Ubuntu Mono", "DejaVu Sans Mono", "Liberation Mono", monospace;
+  --font-ui: "Atkinson Hyperlegible Next", "Segoe UI Variable Text", "Segoe UI", system-ui, "Noto Sans", sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono", ui-monospace, "Cascadia Mono", Consolas, "SF Mono", "DejaVu Sans Mono", monospace;
+}
+
+:root {
+  --font-editor: var(--font-mono);
 }
 
 html, body, #root {
@@ -17,17 +24,19 @@ html, body, #root {
   margin: 0;
   background: transparent;
   font-family: var(--font-ui);
+  font-size: 13px;
   color: var(--zp-text-1);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
-
 
 [data-tauri-drag-region] {
   -webkit-app-region: drag;
   app-region: drag;
 }
 [data-tauri-drag-region] button,
-[data-tauri-drag-region] input {
+[data-tauri-drag-region] input,
+[data-tauri-drag-region] [role="tab"] {
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }

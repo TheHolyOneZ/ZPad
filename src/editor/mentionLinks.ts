@@ -1,5 +1,3 @@
-
-
 import {
   Decoration,
   DecorationSet,
@@ -37,13 +35,10 @@ export interface MentionDirEntry {
 }
 
 export interface MentionLinksOpts {
-
-
   resolvePath: (raw: string) => string;
   onOpen: (path: string, mode: OpenMode) => void;
 
   onCreate: (path: string) => Promise<boolean>;
-
 
   onPreviewShow: (path: string, anchor: DOMRect, broken: boolean) => void;
   onPreviewHide: () => void;
@@ -51,7 +46,6 @@ export interface MentionLinksOpts {
   onAutocompleteDir: (prefix: string) => Promise<MentionDirEntry[]>;
   fileExistsBatch: (paths: string[]) => Promise<boolean[]>;
 }
-
 
 interface ExistenceEntry { exists: boolean; checkedAt: number }
 const EXISTENCE_TTL_MS = 30_000;
@@ -63,7 +57,6 @@ function readExistence(path: string): ExistenceEntry | "unknown" {
   if (Date.now() - e.checkedAt > EXISTENCE_TTL_MS) return "unknown";
   return e;
 }
-
 
 let pendingCheck: Set<string> | null = null;
 let pendingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -92,12 +85,10 @@ function scheduleCheck(
         existenceCache.set(p, { exists: results[i] ?? false, checkedAt: now });
       });
     } catch {
-
     }
     for (const l of listeners) l();
   }, 50);
 }
-
 
 const MENTION_RE = /\[file:([^\]|\n]+)(?:\|([^\]\n]+))?\]/g;
 
@@ -136,7 +127,6 @@ function compactDir(dir: string): string {
   if (parts.length <= 3) return dir;
   return `…/${parts[parts.length - 2]}`;
 }
-
 
 class MentionWidget extends WidgetType {
   constructor(
@@ -195,10 +185,8 @@ class MentionWidget extends WidgetType {
     return el;
   }
 
-
   ignoreEvent(): boolean { return false; }
 }
-
 
 let openContextMenu: HTMLElement | null = null;
 let menuStylesInjected = false;
@@ -339,7 +327,6 @@ function showContextMenu(x: number, y: number, items: MenuItem[]) {
     menu.appendChild(row);
   }
 
-
   menu.style.position = "fixed";
   menu.style.left = "0px";
   menu.style.top = "0px";
@@ -364,7 +351,6 @@ function showContextMenu(x: number, y: number, items: MenuItem[]) {
   window.addEventListener("scroll", closeContextMenu, true);
 }
 
-
 const refreshEffect = StateEffect.define<void>();
 
 function buildDecorations(view: EditorView, opts: MentionLinksOpts): {
@@ -374,7 +360,6 @@ function buildDecorations(view: EditorView, opts: MentionLinksOpts): {
   const builder = new RangeSetBuilder<Decoration>();
   const unknown: string[] = [];
   const state = view.state;
-
 
   const matches: { m: MentionMatch; resolved: string; existsState: "exists" | "broken" | "unknown" }[] = [];
   for (const { from, to } of view.visibleRanges) {
@@ -448,14 +433,12 @@ function makeViewPlugin(opts: MentionLinksOpts) {
     {
       decorations: (v) => v.decorations,
       eventHandlers: {
-
         mousedown(e, view) {
           const target = (e.target as HTMLElement | null)?.closest(
             ".zp-mention-pill",
           ) as HTMLElement | null;
           if (!target) return false;
           const me = e as MouseEvent;
-
 
           if (me.button === 2) {
             e.preventDefault();
@@ -508,7 +491,6 @@ function makeViewPlugin(opts: MentionLinksOpts) {
           const path = target.dataset.path ?? "";
           const broken = target.dataset.state === "broken";
           const me = e as MouseEvent;
-
 
           const plugin = view.plugin(pluginRef);
           if (plugin?.hoverTimer) {
@@ -599,13 +581,9 @@ function makeViewPlugin(opts: MentionLinksOpts) {
   );
 }
 
-
 let pluginRef: ReturnType<typeof makeViewPlugin>;
 
-
 function fuzzyScore(query: string, candidate: string): number {
-
-
   if (!query) return 1;
   const q = query.toLowerCase();
   const c = candidate.toLowerCase();
@@ -628,14 +606,11 @@ function makeCompletionSource(opts: MentionLinksOpts): CompletionSource {
     const prefix = m[1];
     const prefixStart = line.from + m.index + "[file:".length;
 
-
     const isFsMode = prefix.length > 0 && /[\/~]/.test(prefix);
     const closeIsPresent = line.text.charAt(cx.pos - line.from) === "]";
 
     const apply = (insertPath: string, isDir: boolean) => {
       return (view: EditorView, _completion: Completion, from: number, to: number) => {
-
-
         const needsClose = !closeIsPresent && !isDir;
         const insert = isDir ? insertPath : insertPath + (needsClose ? "]" : "");
         const cursorAfter = from + insert.length - (needsClose ? 1 : 0);
@@ -650,7 +625,6 @@ function makeCompletionSource(opts: MentionLinksOpts): CompletionSource {
 
     if (isFsMode) {
       const entries = await opts.onAutocompleteDir(prefix);
-
 
       const lastSlash = prefix.lastIndexOf("/");
       const stemStart = prefixStart + lastSlash + 1;
@@ -675,7 +649,6 @@ function makeCompletionSource(opts: MentionLinksOpts): CompletionSource {
         validFor: /^[^\]|\n\/]*$/,
       };
     }
-
 
     const recents = await opts.onAutocompleteRecents();
     const scored = recents
@@ -702,7 +675,6 @@ function makeCompletionSource(opts: MentionLinksOpts): CompletionSource {
   };
 }
 
-
 const mentionTheme = EditorView.theme({
   ".zp-mention-pill": {
     display: "inline-flex",
@@ -723,7 +695,7 @@ const mentionTheme = EditorView.theme({
     userSelect: "none",
   },
   ".zp-mention-pill:hover": {
-    background: "rgba(122, 162, 255, 0.12)",
+    background: "var(--zp-accent-soft)",
     borderColor: "var(--zp-accent-dim)",
     boxShadow: "var(--zp-shadow-1)",
   },
@@ -756,7 +728,6 @@ const mentionTheme = EditorView.theme({
     fontSize: "0.85em",
     marginLeft: "2px",
   },
-
 
   ".cm-tooltip.cm-tooltip-autocomplete": {
     background: "var(--zp-glass-2)",
@@ -796,7 +767,7 @@ const mentionTheme = EditorView.theme({
     margin: "0",
   },
   ".cm-tooltip.cm-tooltip-autocomplete > ul > li:hover": {
-    background: "rgba(255,255,255,0.05)",
+    background: "var(--zp-hover)",
     color: "var(--zp-text-1)",
   },
   ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": {
@@ -873,11 +844,10 @@ const mentionTheme = EditorView.theme({
     width: "6px",
   },
   ".cm-tooltip.cm-tooltip-autocomplete > ul::-webkit-scrollbar-thumb": {
-    background: "rgba(255,255,255,0.12)",
+    background: "var(--zp-press)",
     borderRadius: "3px",
   },
 });
-
 
 export function mentionLinks(opts: MentionLinksOpts): Extension {
   pluginRef = makeViewPlugin(opts);
@@ -891,7 +861,6 @@ export function mentionLinks(opts: MentionLinksOpts): Extension {
     }),
   ];
 }
-
 
 export function invalidateMentionExistence(path?: string): void {
   if (path) existenceCache.delete(path);

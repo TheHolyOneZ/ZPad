@@ -13,7 +13,6 @@ export interface RecentFile {
   last_opened_at: number;
 }
 
-
 export interface ShadowInfo {
   buffer_uuid: string;
   origin_path: string | null;
@@ -37,9 +36,10 @@ export interface PinRecord {
   updated_at: number;
 }
 
-
 export const readFile = (path: string) =>
   invoke<FileContent>("read_file", { path });
+
+export const takeLaunchPaths = () => invoke<string[]>("take_launch_paths");
 
 export interface FileMeta {
   size: number;
@@ -59,7 +59,6 @@ export interface ChunkResult {
 
 export const readFileChunk = (path: string, offset: number, maxBytes: number) =>
   invoke<ChunkResult>("read_file_chunk", { path, offset, maxBytes });
-
 
 const pendingIndex = new Map<string, Promise<{ total_lines: number }>>();
 export const indexFile = (path: string) => {
@@ -82,7 +81,6 @@ export interface LineSlice {
   line_start: number;
   loaded_bytes: number;
 }
-
 
 const pendingGetLines = new Map<string, Promise<LineSlice[]>>();
 export const getLines = (path: string, startLine: number, count: number) => {
@@ -145,7 +143,6 @@ export const listDir = (prefix: string) =>
 
 export const homeDir = () => invoke<string>("home_dir");
 
-
 export async function showSaveDialog(defaultPath?: string): Promise<string | null> {
   const path = await dialogSave({
     defaultPath,
@@ -157,7 +154,6 @@ export async function showSaveDialog(defaultPath?: string): Promise<string | nul
   return path ?? null;
 }
 
-
 export const addRecent = (path: string) =>
   invoke<void>("add_recent", { path });
 
@@ -165,7 +161,6 @@ export const listRecent = () => invoke<RecentFile[]>("list_recent");
 
 export const removeRecent = (path: string) =>
   invoke<void>("remove_recent", { path });
-
 
 export const watchPath = (path: string) =>
   invoke<void>("watch_path", { path });
@@ -175,7 +170,6 @@ export const unwatchPath = (path: string) =>
 
 export const suppressPath = (path: string, ms: number) =>
   invoke<void>("suppress_path", { path, ms });
-
 
 export const writeShadow = (args: {
   bufferUuid: string;
@@ -212,13 +206,11 @@ export const scanShadows = () => invoke<ShadowInfo[]>("scan_shadows");
 export const deleteShadow = (bufferUuid: string) =>
   invoke<void>("delete_shadow", { bufferUuid });
 
-
 export const getSetting = (key: string) =>
   invoke<string | null>("get_setting", { key });
 
 export const setSetting = (key: string, value: string) =>
   invoke<void>("set_setting", { key, value });
-
 
 export const pinCreate = (args: { content: string; originBufferUuid?: string }) =>
   invoke<PinRecord>("pin_create", {

@@ -31,6 +31,26 @@ import {
 } from "@codemirror/language";
 import { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { mentionLinks, type MentionLinksOpts } from "./mentionLinks";
+import { lineSelectHandlers, lineSelectMargin } from "./lineSelect";
+
+const svgMask = (path: string) =>
+  `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'>${path}</svg>")`;
+
+const iconButton = (path: string) => ({
+  width: "26px",
+  padding: "0",
+  fontSize: "0",
+  "&::before": {
+    content: "''",
+    width: "14px",
+    height: "14px",
+    backgroundColor: "currentColor",
+    maskImage: svgMask(path),
+    WebkitMaskImage: svgMask(path),
+    maskSize: "14px 14px",
+    WebkitMaskSize: "14px 14px",
+  },
+});
 
 export const zpTheme = EditorView.theme({
   "&": {
@@ -39,12 +59,11 @@ export const zpTheme = EditorView.theme({
     height: "100%",
   },
   ".cm-scroller": {
-    fontFamily: "var(--font-mono)",
+    fontFamily: "var(--font-editor)",
     fontSize: "inherit",
     overflow: "auto",
-    lineHeight: "1.65",
-
-
+    lineHeight: "1.6",
+    fontVariantLigatures: "none",
     marginRight: "14px",
     marginBottom: "14px",
   },
@@ -52,29 +71,39 @@ export const zpTheme = EditorView.theme({
     padding: "12px 0",
     caretColor: "var(--zp-accent)",
   },
+  ".cm-line": {
+    padding: "0 16px 0 4px",
+  },
   ".cm-cursor, .cm-dropCursor": {
     borderLeftColor: "var(--zp-accent)",
     borderLeftWidth: "2px",
   },
   ".cm-activeLine": {
-    backgroundColor: "rgba(122, 162, 255, 0.04)",
+    backgroundColor: "var(--zp-hover)",
   },
   ".cm-activeLineGutter": {
-    backgroundColor: "rgba(122, 162, 255, 0.06)",
-    color: "var(--zp-text-2)",
+    backgroundColor: "transparent",
+    color: "var(--zp-text-1)",
   },
   ".cm-gutters": {
     backgroundColor: "var(--zp-bg-1)",
     color: "var(--zp-text-3)",
     border: "none",
-    borderRight: "1px solid var(--zp-border-hair)",
     userSelect: "none",
+    paddingLeft: "8px",
   },
   ".cm-lineNumbers .cm-gutterElement": {
-    minWidth: "3.5em",
-    padding: "0 10px 0 14px",
+    minWidth: "3.2em",
+    padding: "0 4px 0 12px",
     color: "var(--zp-text-3)",
-    fontSize: "0.85em",
+    fontSize: "0.86em",
+    fontVariantNumeric: "tabular-nums",
+  },
+  ".cm-lineNumbers .cm-gutterElement.cm-activeLineGutter": {
+    color: "var(--zp-text-1)",
+  },
+  ".cm-gutterElement:hover": {
+    color: "var(--zp-text-1)",
   },
   ".cm-selectionBackground": {
     backgroundColor: "var(--zp-accent-dim) !important",
@@ -85,282 +114,188 @@ export const zpTheme = EditorView.theme({
   "::selection": {
     backgroundColor: "var(--zp-accent-dim) !important",
   },
-
   ".cm-matchingBracket": {
-    color: "var(--zp-accent) !important",
-    fontWeight: "bold",
-    backgroundColor: "rgba(122, 162, 255, 0.15)",
+    color: "var(--zp-text-1) !important",
+    backgroundColor: "var(--zp-accent-soft)",
+    outline: "1px solid var(--zp-accent-line)",
     borderRadius: "2px",
   },
-
   ".cm-panels": {
     backgroundColor: "transparent",
+    color: "var(--zp-text-1)",
     zIndex: 10,
   },
   ".cm-panels.cm-panels-top": {
     borderBottom: "1px solid var(--zp-border-hair)",
   },
-
-
   ".cm-panel.cm-search": {
     background: "var(--zp-glass-2)",
     backdropFilter: "blur(var(--zp-blur-strong)) saturate(var(--zp-saturate))",
     WebkitBackdropFilter: "blur(var(--zp-blur-strong)) saturate(var(--zp-saturate))",
-    padding: "10px 40px 10px 14px",
+    padding: "8px 44px 8px 12px",
     color: "var(--zp-text-1)",
-    borderBottom: "1px solid var(--zp-border-hair)",
     fontFamily: "var(--font-ui)",
     position: "relative",
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    rowGap: "6px",
   },
-
   ".cm-panel.cm-search input, .cm-panel.cm-search button, .cm-panel.cm-search label": {
     margin: "0",
-    verticalAlign: "middle",
     fontFamily: "inherit",
   },
-
-
   ".cm-panel.cm-search input[type=text], .cm-panel.cm-search input.cm-textfield": {
-    background: "rgba(0,0,0,0.25)",
+    background: "var(--zp-field)",
     border: "1px solid var(--zp-border-strong)",
     borderRadius: "6px",
     color: "var(--zp-text-1)",
-    padding: "5px 10px 5px 28px",
+    padding: "0 10px",
     outline: "none",
-    fontSize: "0.78rem",
-    fontFamily: "var(--font-mono)",
-    width: "260px",
-    height: "26px",
+    fontSize: "13px",
+    fontFamily: "var(--font-editor)",
+    width: "240px",
+    height: "28px",
     boxSizing: "border-box",
-    boxShadow: "inset 0 1px 1px rgba(0,0,0,0.20)",
-    transition: "border-color 0.1s, background 0.1s, box-shadow 0.1s",
-    marginRight: "10px",
-  },
-  ".cm-panel.cm-search input[name=search]": {
-
-    backgroundImage: "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%239aa1b1' stroke-width='1.5'><circle cx='7' cy='7' r='4.5'/><path d='M10.5 10.5l3 3'/></svg>\")",
-    backgroundRepeat: "no-repeat",
-    backgroundPosition: "8px center",
-    backgroundSize: "13px 13px",
-  },
-  ".cm-panel.cm-search input[name=replace]": {
-    backgroundImage: "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%239aa1b1' stroke-width='1.5'><path d='M2 3l3 3M5 3l-3 3M8 4h5M8 12h5'/></svg>\")",
-    backgroundRepeat: "no-repeat",
-    backgroundPosition: "8px center",
-    backgroundSize: "13px 13px",
-    marginTop: "8px",
+    marginRight: "8px",
   },
   ".cm-panel.cm-search input::placeholder": {
     color: "var(--zp-text-3)",
-    fontStyle: "normal",
   },
   ".cm-panel.cm-search input:focus": {
-    background: "rgba(0,0,0,0.35)",
     borderColor: "var(--zp-accent)",
-    boxShadow: "inset 0 1px 1px rgba(0,0,0,0.25), 0 0 0 2px var(--zp-accent-dim)",
+    boxShadow: "0 0 0 2px var(--zp-accent-dim)",
   },
-
-
   ".cm-panel.cm-search button": {
-    background: "rgba(255,255,255,0.04)",
+    background: "transparent",
     border: "1px solid var(--zp-border-hair)",
     borderRadius: "6px",
     color: "var(--zp-text-2)",
     cursor: "pointer",
-    padding: "0 12px",
-    height: "26px",
-    fontSize: "0.72rem",
-    fontWeight: "500",
-    letterSpacing: "0.02em",
-    transition: "background 0.1s, color 0.1s, border-color 0.1s",
+    padding: "0 10px",
+    height: "28px",
+    fontSize: "12.5px",
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
     marginRight: "4px",
+    transition: "background-color 120ms ease-out, color 120ms ease-out",
   },
   ".cm-panel.cm-search button:hover": {
-    background: "rgba(255,255,255,0.10)",
+    background: "var(--zp-hover)",
     color: "var(--zp-text-1)",
-    borderColor: "var(--zp-border-strong)",
   },
   ".cm-panel.cm-search button:active": {
-    background: "rgba(122,162,255,0.18)",
-    color: "var(--zp-accent)",
-    borderColor: "var(--zp-accent)",
+    background: "var(--zp-press)",
   },
-
-
-  ".cm-panel.cm-search button[name=next], .cm-panel.cm-search button[name=prev], .cm-panel.cm-search button[name=select]": {
-    width: "26px",
-    padding: "0",
-    fontSize: "0",
-    color: "var(--zp-text-2)",
-  },
-  ".cm-panel.cm-search button[name=next]::before": {
-    content: "'↓'",
-    fontSize: "13px",
-    fontWeight: "700",
-    fontFamily: "var(--font-mono)",
-  },
-  ".cm-panel.cm-search button[name=prev]::before": {
-    content: "'↑'",
-    fontSize: "13px",
-    fontWeight: "700",
-    fontFamily: "var(--font-mono)",
-  },
-  ".cm-panel.cm-search button[name=select]::before": {
-    content: "'≡'",
-    fontSize: "14px",
-    fontWeight: "700",
-    fontFamily: "var(--font-mono)",
-  },
-
-  ".cm-panel.cm-search button[name=prev]": {
-    marginLeft: "0",
-  },
+  ".cm-panel.cm-search button[name=next]": iconButton("<path d='M8 3v10M4 9l4 4 4-4'/>"),
+  ".cm-panel.cm-search button[name=prev]": iconButton("<path d='M8 13V3M4 7l4-4 4 4'/>"),
   ".cm-panel.cm-search button[name=select]": {
+    ...iconButton("<path d='M3 4h10M3 8h10M3 12h10'/>"),
     marginRight: "10px",
   },
-
-
-  ".cm-panel.cm-search button[name=replace], .cm-panel.cm-search button[name=replaceAll]": {
-    background: "rgba(255,255,255,0.06)",
-    color: "var(--zp-text-1)",
-  },
   ".cm-panel.cm-search button[name=replaceAll]": {
-    background: "var(--zp-accent-dim)",
-    color: "var(--zp-text-1)",
+    background: "var(--zp-accent)",
     borderColor: "var(--zp-accent)",
+    color: "var(--zp-on-accent)",
   },
   ".cm-panel.cm-search button[name=replaceAll]:hover": {
     background: "var(--zp-accent)",
-    color: "#0a0b10",
-    borderColor: "var(--zp-accent)",
+    color: "var(--zp-on-accent)",
+    filter: "brightness(1.08)",
   },
-
-
   ".cm-panel.cm-search label": {
     display: "inline-flex",
     alignItems: "center",
-    justifyContent: "center",
-    gap: "5px",
-    height: "26px",
-    padding: "0 10px",
+    height: "28px",
+    padding: "0 9px",
     marginRight: "4px",
     borderRadius: "6px",
-    background: "rgba(255,255,255,0.03)",
     border: "1px solid var(--zp-border-hair)",
-    color: "var(--zp-text-3)",
-    fontSize: "11px",
-    fontFamily: "var(--font-ui)",
-    fontWeight: "500",
+    color: "var(--zp-text-2)",
+    fontSize: "12px",
     cursor: "pointer",
     userSelect: "none",
-    transition: "background 0.1s, color 0.1s, border-color 0.1s",
+    transition: "background-color 120ms ease-out, color 120ms ease-out",
   },
   ".cm-panel.cm-search label:hover": {
-    background: "rgba(255,255,255,0.07)",
+    background: "var(--zp-hover)",
     color: "var(--zp-text-1)",
-    borderColor: "var(--zp-border-strong)",
   },
   ".cm-panel.cm-search label:has(input:checked)": {
-    background: "var(--zp-accent-dim)",
-    color: "var(--zp-accent)",
-    borderColor: "var(--zp-accent)",
+    background: "var(--zp-accent-soft)",
+    color: "var(--zp-text-1)",
+    borderColor: "var(--zp-accent-line)",
   },
-
   ".cm-panel.cm-search label input[type=checkbox]": {
     position: "absolute",
     width: "1px",
     height: "1px",
     opacity: "0",
     pointerEvents: "none",
-    margin: "0",
   },
-
-  ".cm-panel.cm-search label:nth-of-type(1)::before": {
-    content: "'Aa'",
-    fontSize: "11px",
-    fontWeight: "700",
-    fontFamily: "var(--font-mono)",
-    letterSpacing: "0",
-  },
-  ".cm-panel.cm-search label:nth-of-type(2)::before": {
-    content: "'.*'",
-    fontSize: "12px",
-    fontWeight: "700",
-    fontFamily: "var(--font-mono)",
-    letterSpacing: "0",
-  },
-  ".cm-panel.cm-search label:nth-of-type(3)::before": {
-    content: "'ab|'",
-    fontSize: "11px",
-    fontWeight: "700",
-    fontFamily: "var(--font-mono)",
-    letterSpacing: "0",
-  },
-
-
   ".cm-panel.cm-search button[name=close]": {
     position: "absolute",
     top: "8px",
-    right: "8px",
+    right: "10px",
     margin: "0",
     padding: "0",
-    width: "22px",
-    height: "22px",
-    minWidth: "0",
-    fontSize: "16px",
-    lineHeight: "1",
-    color: "var(--zp-text-3)",
-    background: "transparent",
+    width: "28px",
+    height: "28px",
+    fontSize: "0",
+    color: "var(--zp-text-2)",
     border: "1px solid transparent",
-    borderRadius: "5px",
+    "&::before": {
+      content: "''",
+      width: "12px",
+      height: "12px",
+      backgroundColor: "currentColor",
+      maskImage: svgMask("<path d='M3 3l10 10M13 3L3 13'/>"),
+      WebkitMaskImage: svgMask("<path d='M3 3l10 10M13 3L3 13'/>"),
+      maskSize: "12px 12px",
+      WebkitMaskSize: "12px 12px",
+    },
   },
   ".cm-panel.cm-search button[name=close]:hover": {
-    background: "rgba(255,99,99,0.15)",
-    color: "#ff8a8a",
-    borderColor: "rgba(255,99,99,0.30)",
+    background: "var(--zp-danger-soft)",
+    color: "var(--zp-danger)",
   },
-
-
   ".cm-panel.cm-search br": {
-    display: "block",
+    flexBasis: "100%",
+    height: "0",
     content: "''",
-    marginBottom: "0",
   },
-
-
   ".cm-searchMatch": {
-    backgroundColor: "rgba(122,162,255,0.18)",
-    outline: "1px solid var(--zp-accent-dim)",
+    backgroundColor: "var(--zp-accent-soft)",
+    outline: "1px solid var(--zp-accent-line)",
     borderRadius: "2px",
   },
   ".cm-searchMatch-selected": {
-    backgroundColor: "rgba(122,162,255,0.40)",
+    backgroundColor: "var(--zp-accent-dim)",
     outline: "1px solid var(--zp-accent)",
   },
-
   ".cm-specialChar": {
     color: "var(--zp-text-3)",
   },
-
   ".cm-scroller::-webkit-scrollbar": {
-    width: "8px",
-    height: "8px",
+    width: "10px",
+    height: "10px",
   },
   ".cm-scroller::-webkit-scrollbar-track": {
     background: "transparent",
   },
   ".cm-scroller::-webkit-scrollbar-thumb": {
-    background: "rgba(255,255,255,0.10)",
-    borderRadius: "4px",
+    background: "var(--zp-scroll)",
+    borderRadius: "5px",
+    border: "3px solid transparent",
+    backgroundClip: "padding-box",
   },
   ".cm-scroller::-webkit-scrollbar-thumb:hover": {
-    background: "rgba(255,255,255,0.18)",
+    background: "var(--zp-scroll-hover)",
+    border: "3px solid transparent",
+    backgroundClip: "padding-box",
   },
 });
-
 
 const editingKeymap = keymap.of([
   { key: "Alt-ArrowUp", run: moveLineUp },
@@ -378,7 +313,6 @@ export const readOnlyCompartment = new Compartment();
 
 export const wordWrapExt = (on: boolean) => on ? EditorView.lineWrapping : [];
 
-
 class RelativeLineMarker extends GutterMarker {
   constructor(readonly text: string) { super(); }
   eq(other: GutterMarker) {
@@ -391,6 +325,7 @@ const relativeLineNumberGutter = [
   gutters(),
   gutter({
     class: "cm-lineNumbers",
+    domEventHandlers: lineSelectHandlers,
     lineMarker(view, line) {
       const lineNo = view.state.doc.lineAt(line.from).number;
       const curLine = view.state.doc.lineAt(view.state.selection.main.head).number;
@@ -413,7 +348,7 @@ const relativeLineNumberGutter = [
 export const lineNumbersExt = (on: boolean, style: "on" | "relative" = "on") => {
   if (!on) return [];
   if (style === "relative") return relativeLineNumberGutter;
-  return lineNumbers();
+  return lineNumbers({ domEventHandlers: lineSelectHandlers });
 };
 export const fontSizeExt = (px: number) =>
   EditorView.theme({ "&": { fontSize: `${px}px` } });
@@ -437,6 +372,7 @@ export function buildExtensions(opts: {
     zpTheme,
     fontSizeCompartment.of(fontSizeExt(opts.fontSize)),
     lineNumbersCompartment.of(lineNumbersExt(opts.showLineNumbers, opts.lineNumberStyle)),
+    lineSelectMargin,
     wordWrapCompartment.of(wordWrapExt(opts.wordWrap)),
     readOnlyCompartment.of(readOnlyExt(opts.readOnly ?? false)),
     history(),
@@ -457,7 +393,6 @@ export function buildExtensions(opts: {
       "match case": "case",
     }),
     tabSizeCompartment.of(tabSizeExt(opts.tabSize)),
-
 
     EditorState.allowMultipleSelections.of(true),
     keymap.of([

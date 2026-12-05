@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useBufferStore } from "../store/bufferStore";
 import { useLayoutStore } from "../store/layoutStore";
 import { walkLeaves } from "../util/paneTree";
+import { Icon } from "./primitives/Icon";
+import { Menu, type MenuEntry } from "./primitives/Menu";
+import { formatKeys } from "../util/keys";
 
 interface PaneTabStripProps {
   paneId: string;
@@ -31,238 +34,157 @@ export function PaneTabStrip({
   const setActivePane = useLayoutStore((s) => s.setActivePane);
   const reorderTabInPane = useLayoutStore((s) => s.reorderTabInPane);
   const dragIndexRef = useRef<number | null>(null);
-  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; tabId: string | null } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; tabId: string | null } | null>(null);
 
   const tabs = tabIds
     .map((id) => buffers.find((b) => b.id === id))
     .filter((b): b is NonNullable<typeof b> => b != null);
 
+  function entries(tabId: string | null): MenuEntry[] {
+    const layout = useLayoutStore.getState();
+    const panes = walkLeaves(layout.root).length;
+    return [
+      tabId && { label: "Close tab", onSelect: () => onCloseTab(paneId, tabId) },
+      "sep",
+      { label: "Split right", disabled: panes >= 4, onSelect: () => layout.splitActive("row") },
+      { label: "Split down", disabled: panes >= 4, onSelect: () => layout.splitActive("column") },
+      "sep",
+      tabId && {
+        label: "Move to a new pane on the right",
+        disabled: panes >= 4,
+        onSelect: () => {
+          layout.removeTabEverywhere(tabId);
+          useLayoutStore.getState().splitActive("row", tabId);
+        },
+      },
+      tabId && {
+        label: "Move to a new pane below",
+        disabled: panes >= 4,
+        onSelect: () => {
+          layout.removeTabEverywhere(tabId);
+          useLayoutStore.getState().splitActive("column", tabId);
+        },
+      },
+      "sep",
+      onClosePane && { label: "Close pane", hint: formatKeys("Mod+Shift+W"), disabled: panes === 1, onSelect: onClosePane },
+    ];
+  }
+
   return (
     <div
-      className="flex items-stretch h-8 shrink-0 overflow-x-auto"
+      className="flex items-stretch h-8 shrink-0 zp-glass-1"
       style={{
-        background: "var(--zp-glass-1)",
         borderBottom: "1px solid var(--zp-border-hair)",
-        borderTop: isActivePane ? "1px solid var(--zp-accent)" : "1px solid transparent",
-        scrollbarWidth: "none",
-      }}
-      onWheel={(e) => {
-        e.currentTarget.scrollLeft += e.deltaY + e.deltaX;
+        boxShadow: isActivePane ? "inset 0 2px 0 var(--zp-accent)" : undefined,
       }}
       onMouseDown={() => setActivePane(paneId)}
     >
-      {tabs.map((buf, i) => {
-        const isActive = buf.id === activeTabId;
-        const isLocked = pinLockedBuffers?.has(buf.id) ?? false;
-        const isLinked = linkedBufferIds?.has(buf.id) ?? false;
-        return (
-          <div
-            key={buf.id}
-            role="tab"
-            aria-selected={isActive}
-            draggable
-            onDragStart={(e) => {
-              dragIndexRef.current = i;
-              e.dataTransfer.effectAllowed = "move";
-            }}
-            onDragOver={(e) => {
-              e.preventDefault();
-              e.dataTransfer.dropEffect = "move";
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              const from = dragIndexRef.current;
-              if (from == null || from === i) return;
-              reorderTabInPane(paneId, from, i);
-              dragIndexRef.current = null;
-            }}
-            onMouseDown={(e) => {
-              if (e.button === 1) {
-                e.preventDefault();
-                onCloseTab(paneId, buf.id);
-                return;
-              }
-              setActivePane(paneId);
-              setActiveTab(paneId, buf.id);
-            }}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              setActivePane(paneId);
-              setCtxMenu({ x: e.clientX, y: e.clientY, tabId: buf.id });
-            }}
-            className="flex items-center gap-1.5 px-3 cursor-pointer select-none shrink-0 border-r border-[var(--zp-border-hair)] group"
-            style={{
-              maxWidth: 200,
-              minWidth: 80,
-              background: isActive ? "rgba(122,162,255,0.08)" : "transparent",
-              color: isActive ? "var(--zp-text-1)" : "var(--zp-text-3)",
-              borderBottom: isActive ? "2px solid var(--zp-accent)" : "2px solid transparent",
-            }}
-            title={buf.path ?? buf.title}
-          >
-            {(isLocked || isLinked) ? (
-              <button
-                title="Linked to pin — click to focus"
-                aria-label="Linked to pin"
-                className="shrink-0 hover:opacity-80"
-                onClick={(e) => { e.stopPropagation(); onFocusPinForBuffer?.(buf.id); }}
-                style={{ background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex" }}
-              >
-                <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="var(--zp-accent)" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M5 7L7 5" />
-                  <path d="M4.2 8.3l-.6.6a1.7 1.7 0 11-2.5-2.5l1.8-1.8a1.7 1.7 0 012.5 0" />
-                  <path d="M7.8 3.7l.6-.6a1.7 1.7 0 112.5 2.5l-1.8 1.8a1.7 1.7 0 01-2.5 0" />
-                </svg>
-              </button>
-            ) : buf.isDirty ? (
-              <span
-                className="w-1.5 h-1.5 rounded-full shrink-0"
-                style={{ background: "var(--zp-accent)", opacity: 0.8 }}
-                title="Unsaved changes"
-              />
-            ) : null}
-            <span
-              className="truncate text-sm leading-none flex-1"
-              style={{ maxWidth: 140, fontFamily: "var(--font-ui)" }}
-            >
-              {buf.title}
-            </span>
-            <button
-              className="text-xs opacity-0 group-hover:opacity-40 hover:!opacity-100 hover:text-red-400 transition-opacity shrink-0 ml-0.5"
-              style={{ lineHeight: 1, padding: "2px 3px" }}
-              onClick={(e) => {
-                e.stopPropagation();
-                onCloseTab(paneId, buf.id);
+      <div className="zp-tablist" role="tablist" aria-label="Tabs in this pane" style={{ flex: 1 }}>
+        {tabs.map((buf, i) => {
+          const isActive = buf.id === activeTabId;
+          const linked = (pinLockedBuffers?.has(buf.id) ?? false) || (linkedBufferIds?.has(buf.id) ?? false);
+          return (
+            <div
+              key={buf.id}
+              role="tab"
+              aria-selected={isActive}
+              draggable
+              data-dirty={buf.isDirty && !linked ? "" : undefined}
+              className="zp-tab"
+              title={buf.path ?? buf.title}
+              onDragStart={(e) => {
+                dragIndexRef.current = i;
+                e.dataTransfer.effectAllowed = "move";
               }}
-              tabIndex={-1}
-              aria-label={`Close ${buf.title}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                const from = dragIndexRef.current;
+                dragIndexRef.current = null;
+                if (from == null || from === i) return;
+                reorderTabInPane(paneId, from, i);
+              }}
+              onMouseDown={(e) => {
+                if (e.button === 1) {
+                  e.preventDefault();
+                  onCloseTab(paneId, buf.id);
+                  return;
+                }
+                setActivePane(paneId);
+                setActiveTab(paneId, buf.id);
+              }}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setActivePane(paneId);
+                setMenu({ x: e.clientX, y: e.clientY, tabId: buf.id });
+              }}
             >
-              ✕
-            </button>
-          </div>
-        );
-      })}
-      <div
-        className="flex-1"
-        onContextMenu={(e) => {
-          e.preventDefault();
-          setActivePane(paneId);
-          setCtxMenu({ x: e.clientX, y: e.clientY, tabId: null });
-        }}
-      />
+              {linked && (
+                <button
+                  type="button"
+                  className="zp-tab-link"
+                  title="Pinned as a floating note. Click to bring it forward."
+                  aria-label="Show linked pin"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onFocusPinForBuffer?.(buf.id);
+                  }}
+                >
+                  <Icon name="link" size={13} />
+                </button>
+              )}
+              <span className="zp-tab-title">{buf.title}</span>
+              <button
+                type="button"
+                className="zp-tab-close"
+                tabIndex={-1}
+                aria-label={`Close ${buf.title}`}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onCloseTab(paneId, buf.id);
+                }}
+              >
+                {buf.isDirty && !linked && <span className="zp-tab-dot" aria-hidden="true" />}
+                <Icon name="x" size={12} stroke={1.7} />
+              </button>
+            </div>
+          );
+        })}
+        <div
+          style={{ flex: 1, minWidth: 16 }}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setActivePane(paneId);
+            setMenu({ x: e.clientX, y: e.clientY, tabId: null });
+          }}
+        />
+      </div>
       {onClosePane && (
         <button
-          onClick={(e) => { e.stopPropagation(); setActivePane(paneId); onClosePane(); }}
-          className="px-2 hover:bg-red-500/30 transition-colors shrink-0"
-          style={{ color: "var(--zp-text-3)" }}
-          title="Close this pane (Ctrl+Shift+W)"
+          type="button"
+          className="zp-iconbtn"
+          onClick={(e) => {
+            e.stopPropagation();
+            setActivePane(paneId);
+            onClosePane();
+          }}
+          title={`Close this pane (${formatKeys("Mod+Shift+W")})`}
           aria-label="Close pane"
         >
-          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
-            <line x1="2.5" y1="2.5" x2="9.5" y2="9.5" />
-            <line x1="9.5" y1="2.5" x2="2.5" y2="9.5" />
-          </svg>
+          <Icon name="x" size={13} />
         </button>
       )}
-      {ctxMenu && (
-        <PaneContextMenu
-          x={ctxMenu.x}
-          y={ctxMenu.y}
-          tabId={ctxMenu.tabId}
-          paneId={paneId}
-          onClose={() => setCtxMenu(null)}
-          onCloseTab={(id) => onCloseTab(paneId, id)}
+      {menu && (
+        <Menu
+          anchor={{ kind: "point", x: menu.x, y: menu.y }}
+          entries={entries(menu.tabId)}
+          label="Pane"
+          onClose={() => setMenu(null)}
         />
-      )}
-    </div>
-  );
-}
-
-interface PaneContextMenuProps {
-  x: number;
-  y: number;
-  tabId: string | null;
-  paneId: string;
-  onClose: () => void;
-  onCloseTab: (tabId: string) => void;
-}
-
-function PaneContextMenu({ x, y, tabId, paneId, onClose, onCloseTab }: PaneContextMenuProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  const splitActive = useLayoutStore((s) => s.splitActive);
-  const removeTabEverywhere = useLayoutStore((s) => s.removeTabEverywhere);
-
-  useEffect(() => {
-    function onDown(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    }
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [onClose]);
-
-  const items: Array<{ label: string; action: () => void; disabled?: boolean } | null> = [
-    tabId ? { label: "Close Tab", action: () => onCloseTab(tabId) } : null,
-    tabId ? null : null,
-    { label: "Split Right  (Ctrl+\\)", action: () => splitActive("row") },
-    { label: "Split Down  (Ctrl+Shift+\\)", action: () => splitActive("column") },
-    null,
-    tabId
-      ? {
-          label: "Move to New Pane (Right)",
-          action: () => {
-            removeTabEverywhere(tabId);
-            splitActive("row", tabId);
-          },
-        }
-      : null,
-    tabId
-      ? {
-          label: "Move to New Pane (Down)",
-          action: () => {
-            removeTabEverywhere(tabId);
-            splitActive("column", tabId);
-          },
-        }
-      : null,
-    null,
-    {
-      label: "Close Pane",
-      action: () => {
-        const root = useLayoutStore.getState().root;
-        const leaves = walkLeaves(root);
-        const leaf = leaves.find((l) => l.id === paneId);
-        if (!leaf) return;
-        for (const id of [...leaf.tabIds]) onCloseTab(id);
-      },
-      disabled: walkLeaves(useLayoutStore.getState().root).length === 1,
-    },
-  ];
-
-  const MENU_W = 240;
-  const MENU_H = 220;
-  const left = Math.min(x, window.innerWidth - MENU_W);
-  const top = Math.min(y, window.innerHeight - MENU_H);
-
-  return (
-    <div
-      ref={ref}
-      className="fixed z-50 py-1 rounded-lg zp-glass-2 border border-[var(--zp-border-strong)]"
-      style={{ left, top, minWidth: MENU_W, boxShadow: "var(--zp-shadow-2)" }}
-    >
-      {items.map((item, i) =>
-        item === null ? (
-          <div key={i} className="my-1 border-t border-[var(--zp-border-hair)]" />
-        ) : (
-          <button
-            key={i}
-            onClick={() => { item.action(); onClose(); }}
-            disabled={item.disabled}
-            className="w-full text-left px-4 py-1.5 text-sm hover:bg-white/8 transition-colors disabled:opacity-30"
-            style={{ color: "var(--zp-text-1)", fontFamily: "var(--font-ui)" }}
-          >
-            {item.label}
-          </button>
-        )
       )}
     </div>
   );

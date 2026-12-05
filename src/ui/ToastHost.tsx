@@ -1,116 +1,103 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { useToastStore, type Toast, type ToastKind } from "../store/toastStore";
+import { Flip, enter, gsap, leave, reducedMotion } from "../motion/motion";
+import { Icon, type IconName } from "./primitives/Icon";
 
-const STRIPE_COLOR: Record<ToastKind, string> = {
-  error: "#ff6b6b",
-  success: "#7fd1a8",
-  info: "#7aa2ff",
-  warning: "#f0b36e",
+const KIND: Record<ToastKind, { icon: IconName; color: string }> = {
+  error: { icon: "error", color: "var(--zp-danger)" },
+  success: { icon: "success", color: "var(--zp-success)" },
+  info: { icon: "info", color: "var(--zp-info)" },
+  warning: { icon: "alert", color: "var(--zp-warning)" },
 };
-
-const TRANSITION_MS = 160;
 
 export function ToastHost() {
   const toasts = useToastStore((s) => s.toasts);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const flipState = useRef<Flip.FlipState | null>(null);
+
+  useLayoutEffect(() => {
+    const state = flipState.current;
+    flipState.current = null;
+    if (!state || reducedMotion()) return;
+    Flip.from(state, { duration: 0.3, ease: "power3.out", targets: hostRef.current?.querySelectorAll("[data-toast]") });
+  }, [toasts]);
+
+  function captureLayout() {
+    const els = hostRef.current?.querySelectorAll("[data-toast]");
+    if (els && els.length) flipState.current = Flip.getState(els);
+  }
 
   return (
-    <div
-      className="fixed z-[60] flex flex-col gap-2 pointer-events-none"
-      style={{ right: 16, bottom: 16, maxWidth: 360 }}
-      aria-live="polite"
-      aria-atomic="false"
-    >
+    <div ref={hostRef} className="zp-toasts" aria-live="polite" aria-atomic="false">
       {toasts.map((t) => (
-        <ToastCard key={t.id} toast={t} />
+        <ToastCard key={t.id} toast={t} beforeRemove={captureLayout} />
       ))}
     </div>
   );
 }
 
-function ToastCard({ toast }: { toast: Toast }) {
+function ToastCard({ toast, beforeRemove }: { toast: Toast; beforeRemove: () => void }) {
   const dismissToast = useToastStore((s) => s.dismissToast);
-  const [visible, setVisible] = useState(false);
-  const [leaving, setLeaving] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const leaving = useRef(false);
+  const kind = KIND[toast.kind];
 
-  useEffect(() => {
-
-    const raf = requestAnimationFrame(() => setVisible(true));
-    return () => cancelAnimationFrame(raf);
+  useLayoutEffect(() => {
+    enter(ref.current, "toast");
   }, []);
 
-  function handleDismiss() {
-    setLeaving(true);
-    setTimeout(() => dismissToast(toast.id), TRANSITION_MS);
-  }
+  useLayoutEffect(() => {
+    if (!toast.durationMs) return;
+    const el = ref.current;
+    if (!el) return;
+    const timer = gsap.delayedCall(toast.durationMs / 1000, () => handleDismiss());
+    const pause = () => timer.pause();
+    const resume = () => timer.resume();
+    el.addEventListener("mouseenter", pause);
+    el.addEventListener("mouseleave", resume);
+    return () => {
+      timer.kill();
+      el.removeEventListener("mouseenter", pause);
+      el.removeEventListener("mouseleave", resume);
+    };
+  }, [toast.durationMs]);
 
-  const stripe = STRIPE_COLOR[toast.kind];
+  function handleDismiss() {
+    if (leaving.current) return;
+    leaving.current = true;
+    leave(ref.current, { autoAlpha: 0, x: 28, duration: 0.2, ease: "power2.in" }, () => {
+      beforeRemove();
+      dismissToast(toast.id);
+    });
+  }
 
   return (
     <div
+      ref={ref}
+      data-toast
       role={toast.kind === "error" || toast.kind === "warning" ? "alert" : "status"}
-      className="zp-glass-2 rounded-xl border border-[var(--zp-border-strong)] pointer-events-auto overflow-hidden"
-      style={{
-        boxShadow: "var(--zp-shadow-2)",
-        width: 340,
-        opacity: visible && !leaving ? 1 : 0,
-        transform: visible && !leaving ? "translateX(0)" : "translateX(16px)",
-        transition: `opacity ${TRANSITION_MS}ms ease-out, transform ${TRANSITION_MS}ms ease-out`,
-      }}
+      className="zp-toast"
     >
-      <div className="flex">
-        <div style={{ width: 3, background: stripe, flexShrink: 0 }} aria-hidden="true" />
-        <div className="flex-1 min-w-0 p-3 pr-2">
-          <div className="flex items-start gap-2">
-            <div className="flex-1 min-w-0">
-              <div
-                className="text-sm font-medium"
-                style={{ color: "var(--zp-text-1)", fontFamily: "var(--font-ui)" }}
-              >
-                {toast.title}
-              </div>
-              {toast.message && (
-                <div
-                  className="text-xs mt-1 break-words"
-                  style={{ color: "var(--zp-text-3)", fontFamily: "var(--font-ui)" }}
-                >
-                  {toast.message}
-                </div>
-              )}
-              {toast.action && (
-                <button
-                  onClick={() => {
-                    toast.action?.onClick();
-                    handleDismiss();
-                  }}
-                  className="mt-2 px-2.5 py-1 rounded-md text-xs hover:bg-white/8 transition-colors"
-                  style={{
-                    background: "rgba(122,162,255,0.12)",
-                    color: "var(--zp-accent)",
-                    fontFamily: "var(--font-ui)",
-                  }}
-                >
-                  {toast.action.label}
-                </button>
-              )}
-            </div>
-            <button
-              onClick={handleDismiss}
-              aria-label="Dismiss notification"
-              className="shrink-0 w-6 h-6 flex items-center justify-center rounded-md hover:bg-white/8 transition-colors"
-              style={{ color: "var(--zp-text-3)", fontFamily: "var(--font-ui)" }}
-            >
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                <path
-                  d="M2.5 2.5L9.5 9.5M9.5 2.5L2.5 9.5"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
-          </div>
-        </div>
+      <Icon name={kind.icon} size={17} className="zp-toast-icon" style={{ color: kind.color }} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="zp-toast-title">{toast.title}</div>
+        {toast.message && <div className="zp-toast-msg">{toast.message}</div>}
+        {toast.action && (
+          <button
+            type="button"
+            className="zp-btn"
+            onClick={() => {
+              toast.action?.onClick();
+              handleDismiss();
+            }}
+          >
+            {toast.action.label}
+          </button>
+        )}
       </div>
+      <button type="button" className="zp-close" onClick={handleDismiss} aria-label="Dismiss">
+        <Icon name="x" size={13} />
+      </button>
     </div>
   );
 }

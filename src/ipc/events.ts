@@ -1,17 +1,16 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
-
 export const onFileChangedOnDisk = (cb: (path: string) => void): Promise<UnlistenFn> =>
   listen<string>("file:changed-on-disk", (e) => cb(e.payload));
-
 
 export const onOpenFile = (cb: (path: string) => void): Promise<UnlistenFn> =>
   listen<string>("open-file", (e) => cb(e.payload));
 
+export const onLaunchPaths = (cb: () => void): Promise<UnlistenFn> =>
+  listen("launch-paths", () => cb());
 
 export const onNewTab = (cb: () => void): Promise<UnlistenFn> =>
   listen("new-tab", () => cb());
-
 
 export const onPinClosedRestoring = (
   cb: (payload: { content: string; uuid: string }) => void
@@ -33,10 +32,8 @@ export const onPinEditEnded = (
 ): Promise<UnlistenFn> =>
   listen("pin:edit-ended", (e) => cb(e.payload as { pinUuid: string; originBufferUuid: string; content: string }));
 
-
 export const onPinsRestored = (cb: () => void): Promise<UnlistenFn> =>
   listen("pins:restored", () => cb());
-
 
 export const onTrayGnomeWaylandWarning = (cb: () => void): Promise<UnlistenFn> =>
   listen("toast:tray-gnome-wayland", () => cb());

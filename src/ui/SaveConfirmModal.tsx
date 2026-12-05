@@ -1,100 +1,49 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
+import { Dialog } from "./primitives/Dialog";
 
 interface SaveConfirmModalProps {
   title: string;
+  mode: "close" | "quit";
   onSave: () => void;
   onDiscard: () => void;
   onCancel: () => void;
 }
 
-export function SaveConfirmModal({ title, onSave, onDiscard, onCancel }: SaveConfirmModalProps) {
+export function SaveConfirmModal({ title, mode, onSave, onDiscard, onCancel }: SaveConfirmModalProps) {
   const saveRef = useRef<HTMLButtonElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    saveRef.current?.focus();
-  }, []);
-
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") { e.preventDefault(); onCancel(); return; }
-      if (e.key === "Tab") {
-        const root = dialogRef.current;
-        if (!root) return;
-        const focusables = root.querySelectorAll<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        );
-        if (focusables.length === 0) return;
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        const active = document.activeElement as HTMLElement | null;
-        if (e.shiftKey && active === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && active === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel]);
+  const quitting = mode === "quit";
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center"
-      style={{ background: "rgba(0,0,0,0.45)" }}
-      onClick={(e) => { if (e.target === e.currentTarget) onCancel(); }}
+    <Dialog
+      onClose={onCancel}
+      role="alertdialog"
+      labelledBy="saveconfirm-title"
+      describedBy="saveconfirm-body"
+      initialFocus={saveRef}
+      width={420}
     >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="saveconfirm-title"
-        aria-describedby="saveconfirm-body"
-        className="zp-glass-2 rounded-xl border border-[var(--zp-border-strong)] p-5"
-        style={{ width: 360, boxShadow: "var(--zp-shadow-2)" }}
-      >
-        <div
-          id="saveconfirm-title"
-          className="text-sm font-medium mb-1"
-          style={{ color: "var(--zp-text-1)", fontFamily: "var(--font-ui)" }}
-        >
-          Save to disk?
-        </div>
-        <div
-          id="saveconfirm-body"
-          className="text-xs mb-5"
-          style={{ color: "var(--zp-text-3)", fontFamily: "var(--font-ui)" }}
-        >
-          "{title}" has unsaved changes. Your edits are always kept in ZPad — save to also write them to the file on disk.
-        </div>
-        <div className="flex gap-2 justify-end">
-          <button
-            onClick={onCancel}
-            className="px-3 py-1.5 rounded-lg text-xs hover:bg-white/8 transition-colors"
-            style={{ color: "var(--zp-text-2)", fontFamily: "var(--font-ui)" }}
-          >
+      <div className="zp-dialog-pad">
+        <h2 id="saveconfirm-title" className="zp-dialog-title">
+          Save changes to <span style={{ overflowWrap: "anywhere" }}>{title}</span>?
+        </h2>
+        <p id="saveconfirm-body" className="zp-dialog-body">
+          {quitting
+            ? "If you quit without saving, ZPad keeps your edits and brings them back the next time it opens."
+            : "If you close without saving, the edits in this tab are lost."}
+        </p>
+        <div className="zp-dialog-actions">
+          <button type="button" className={`zp-btn ${quitting ? "zp-btn-quiet" : "zp-btn-danger"}`} onClick={onDiscard}>
+            {quitting ? "Quit without saving" : "Don't save"}
+          </button>
+          <span className="zp-spacer" />
+          <button type="button" className="zp-btn" onClick={onCancel}>
             Cancel
           </button>
-          <button
-            onClick={onDiscard}
-            className="px-3 py-1.5 rounded-lg text-xs hover:bg-white/8 transition-colors"
-            style={{ color: "var(--zp-text-2)", fontFamily: "var(--font-ui)" }}
-          >
-            Keep unsaved
-          </button>
-          <button
-            ref={saveRef}
-            onClick={onSave}
-            className="px-4 py-1.5 rounded-lg text-xs transition-colors"
-            style={{ background: "var(--zp-accent)", color: "#fff", fontFamily: "var(--font-ui)" }}
-          >
+          <button ref={saveRef} type="button" className="zp-btn zp-btn-primary" onClick={onSave}>
             Save
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

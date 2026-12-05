@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square" alt="License: GPL-3.0" />
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey?style=flat-square" alt="Platform" />
   <img src="https://img.shields.io/badge/built%20with-Tauri%20v2-24C8DB?style=flat-square" alt="Built with Tauri" />
-  <img src="https://img.shields.io/badge/version-0.1.0-success?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/version-0.1.1-success?style=flat-square" alt="Version" />
 </p>
 
 </div>
@@ -33,10 +33,10 @@ Pre-built binaries are available exclusively on the **[ZPad website](https://zsy
 
 | Platform | File |
 |----------|------|
-| Windows | `ZPad_0.1.0_x64-setup.exe` · `ZPad_0.1.0_x64_en-US.msi` |
-| macOS Apple Silicon | `ZPad_0.1.0_aarch64.dmg` |
-| macOS Intel x64 | `ZPad_0.1.0_x64.dmg` |
-| Linux | `ZPad_0.1.0_amd64.AppImage` · `.deb` · `.rpm` |
+| Windows | `ZPad_0.1.1_x64-setup.exe` · `ZPad_0.1.1_x64_en-US.msi` |
+| macOS Apple Silicon | `ZPad_0.1.1_aarch64.dmg` |
+| macOS Intel x64 | `ZPad_0.1.1_x64.dmg` |
+| Linux | `ZPad_0.1.1_amd64.AppImage` · `.deb` · `.rpm` |
 
 ### Build from source
 
@@ -173,10 +173,10 @@ When you open ZPad for the first time, a short interactive tour walks you throug
 | # | Step | What it covers |
 |---|------|---------------|
 | 1 | Welcome | Introduction to ZPad |
-| 2 | Tabs | Opening, closing, and cycling between tabs |
-| 3 | Editor | Multi-cursor, go-to-line, word wrap |
-| 4 | Status Bar | All the toggle pills along the bottom edge |
-| 5 | Markdown Preview | The MD pill and the live preview pane |
+| 2 | Tabs and the menu | Opening, closing and reopening tabs, and the Z menu |
+| 3 | Editing | Find, multi-cursor, go to line, selecting whole lines |
+| 4 | Status Bar | The toggles and pickers along the bottom edge |
+| 5 | Markdown Preview | The Preview toggle and the live preview pane |
 | 6 | Floating Pins | Pinning a buffer as an always-on-top sticky note |
 | 7 | Finish | Opens the built-in Markdown Showcase |
 
@@ -185,9 +185,10 @@ When you open ZPad for the first time, a short interactive tour walks you throug
 | Key | Action |
 |-----|--------|
 | **→ Arrow** or **Enter** | Advance to the next step |
+| **← Arrow** or **Back** | Go back one step |
 | **Escape** | Skip the tour immediately |
 
-The step indicator (a row of dots at the top of each tooltip) shows where you are in the tour. The active dot stretches into a pill shape; completed dots turn accent-tinted.
+Each card shows where you are ("2 of 5") and a short progress bar. The spotlight glides from one part of the window to the next.
 
 After completing or skipping, the tour does not appear again on startup. **Replay it at any time** by clicking the **?** button at the far right of the tab bar, or pressing **F1**.
 
@@ -203,13 +204,13 @@ ZPad's window has three main horizontal zones:
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
-│  Tab Bar  (tabs · toolbar buttons · window controls)             │
+│  Tab Bar  (Z menu, tabs, toolbar buttons, window controls)       │
 ├──────────────────────────────────────────────────────────────────┤
 │                                                                  │
 │  Editor Area  (one or more panes, each with its own tab strip)   │
 │                                                                  │
 ├──────────────────────────────────────────────────────────────────┤
-│  Status Bar  (cursor position · word count · toggle pills)       │
+│  Status Bar  (cursor position, counts, toggles, encoding)        │
 └──────────────────────────────────────────────────────────────────┘
 ```
 
@@ -227,9 +228,11 @@ Each open file appears as a tab showing its file name, or **Untitled 1**, **Unti
 
 | Indicator | Meaning |
 |-----------|---------|
-| Blue dot **●** on the tab | The file has unsaved changes |
-| Lock icon **🔒** on the tab | This tab is linked to a floating pin window |
+| Dot in the accent colour where the close button sits | The file has unsaved changes. Hover it to get the close button. |
+| Link icon before the name | This tab is linked to a floating pin window. Click it to bring the pin forward. |
 | No indicator | The file is saved and up to date |
+
+A thin accent line under the tabs slides to whichever tab is active.
 
 **Interacting with tabs:**
 
@@ -242,18 +245,20 @@ Each open file appears as a tab showing its file name, or **Untitled 1**, **Unti
 
 **Tab right-click context menu:**
 
-- Close Tab
-- Close Other Tabs
-- Close Tabs to the Left
-- Close Tabs to the Right
-- Close All
-- Split Right
-- Split Down
-- Copy File Path
+- Close
+- Close others
+- Close tabs to the left
+- Close tabs to the right
+- Close all
+- Split right
+- Split down
+- Copy file path
 
 ### Toolbar Buttons
 
-The toolbar buttons sit between the last tab and the window controls:
+The **Z** button at the far left opens the ZPad menu: New tab, Open file, Recent files, Save, Save as, Search all tabs, Go to line, Compare with file, Appearance, Focus mode, Take the tour, About ZPad and Quit, each with its shortcut.
+
+The **+** button sits right after the last tab. The other toolbar buttons sit between the tabs and the window controls:
 
 | Button | What it does | Keyboard shortcut |
 |--------|-------------|-------------------|
@@ -286,6 +291,13 @@ Standard editing conventions apply throughout:
 - **Select all** with `Ctrl+A`
 - **Home** / **End** to jump to the start or end of the current line
 - **Ctrl+Home** / **Ctrl+End** to jump to the very start or end of the file
+- **Right-click** the text for Undo, Redo, Cut, Copy, Paste, Delete, Select line and Select all
+
+### Selecting Whole Lines
+
+Click a line number to select that whole line, including its line break, ready to copy, cut or delete. Drag down or up the line numbers to select several lines, and Shift+click to extend the selection to another line. The pointer turns into a right-pointing arrow over that area, as in Windows Notepad.
+
+When line numbers are hidden, the narrow strip just left of the text does the same.
 
 ### Multi-Cursor Editing
 
@@ -301,19 +313,19 @@ You can also click the **Ln X, Col Y** pill in the status bar to open the same d
 
 ### Word Wrap
 
-Click the **Wrap On / Wrap Off** pill in the status bar to toggle word wrap. When word wrap is off, long lines extend horizontally and require horizontal scrolling. When it is on, they wrap to the next visual line automatically.
+Click **Wrap** in the status bar to toggle word wrap. When word wrap is off, long lines extend horizontally and require horizontal scrolling. When it is on, they wrap to the next visual line automatically.
 
 Word wrap is a global setting — it applies to all tabs the same way.
 
 ### Line Numbers
 
-Click the **Ln# On / Ln# Off** pill in the status bar to toggle line numbers. Three display styles are available from the Appearance panel:
+Click **Numbers** in the status bar to toggle line numbers. Three display styles are available from the Appearance panel:
 
 | Style | Description |
 |-------|-------------|
 | **Hidden** | No line numbers are shown |
-| **Classic** | Absolute numbers — 1, 2, 3 … going from top to bottom |
-| **Relative** | Distance from the cursor line — helpful for keyboard-driven navigation |
+| **Numbered** | Absolute numbers — 1, 2, 3 … going from top to bottom |
+| **Relative to cursor** | Distance from the cursor line — helpful for keyboard-driven navigation |
 
 ### Font Size
 
@@ -364,7 +376,8 @@ Hold **Alt** and click to place an additional cursor at any point in the documen
 | File dialog | `Ctrl+O` — native OS open dialog |
 | Recent files panel | `Ctrl+Shift+O` — filterable list of recently opened files |
 | Drag and drop | Drag one or more files from your OS file manager into the ZPad window |
-| Command line | Launch ZPad with a path argument: `zpad myfile.txt` |
+| Open with | Double-click a file, or right-click it and choose Open with, ZPad. This works whether ZPad is running or not. |
+| Command line | Launch ZPad with one or more paths: `zpad notes.txt todo.md` |
 
 The open dialog suggests plain-text types by default — `.txt`, `.md`, `.log`, `.conf`, `.ini`, `.csv`, `.json`, `.yaml`, `.yml`, `.toml`, `.sh`, `.env` — but an **All Files** filter is always available. ZPad will open any plain-text file regardless of extension.
 
@@ -388,9 +401,9 @@ The 10 most recent files also appear in the **system tray menu**, so you can reo
 | Save | `Ctrl+S` |
 | Save As | `Ctrl+Shift+S` |
 
-For a file that has never been saved (still named Untitled), `Ctrl+S` acts as **Save As** and opens a file dialog to choose a name and location.
+Both are also in the **Z** menu. For a file that has never been saved (still named Untitled), `Ctrl+S` acts as **Save As** and opens a file dialog to choose a name and location.
 
-A **blue dot (●)** on the tab indicates unsaved changes. It disappears immediately when the file is saved.
+The unsaved-changes dot on the tab shrinks away when the file is saved, and **Saved** shows briefly in the status bar.
 
 ### Closing a Tab with Unsaved Changes
 
@@ -399,16 +412,17 @@ If you close a tab (or quit ZPad) while a file has unsaved changes, a prompt app
 | Choice | What happens |
 |--------|-------------|
 | **Save** | The file is written to disk, then the tab closes |
-| **Keep unsaved** | The tab closes without writing to disk — the shadow file preserves the content for crash recovery |
+| **Don't save** (closing a tab) | The tab closes and its unsaved edits are dropped |
+| **Quit without saving** (quitting) | ZPad closes without writing to disk and brings the edits back the next time it opens |
 | **Cancel** | Nothing happens; you return to editing |
 
 When you quit with multiple dirty files, the prompt appears for each one in sequence.
 
 ### Auto-Save
 
-When **Auto ●** is active in the status bar, ZPad automatically saves named files **2 seconds after you stop typing**. Untitled files (those without a path on disk) are not auto-saved but are fully protected by crash recovery.
+When **Autosave** is on in the status bar, ZPad automatically saves named files **2 seconds after you stop typing**. Untitled files (those without a path on disk) are not auto-saved but are fully protected by crash recovery.
 
-Click the **Auto** pill in the status bar to toggle. The **●** dot next to "Auto" shows when it is active. The setting persists across restarts.
+Click **Autosave** in the status bar to toggle it. The small square before the label fills in when it is on. The setting persists across restarts.
 
 ### External File Changes
 
@@ -472,7 +486,7 @@ At least one pane always exists. The split buttons disable themselves when 4 pan
 
 ## Markdown Preview
 
-Click the **MD** pill in the status bar to open a live side-by-side Markdown preview. The editor stays on the left; the rendered preview appears on the right and updates in real time as you type. When preview is active the pill shows a blue dot: **MD ●**. Click it again to close the preview and return to full-width editing.
+Click **Preview** in the status bar to open a live side-by-side Markdown preview. The editor stays on the left; the rendered preview appears on the right and updates in real time as you type. The square before **Preview** fills in while it is open. Click it again to close the preview and return to full-width editing.
 
 Markdown preview is **per-buffer** — it is linked to the tab it was opened on, and follows that tab when you switch panes.
 
@@ -706,7 +720,7 @@ Pins are **always-on-top floating note windows** that stay visible in front of e
 
 ### Pin Behaviour
 
-- Pins float **above all other windows**, including windows from other applications.
+- Pins float **above all other windows**, including windows from other applications. The on-top button in the note's title bar turns that off and on again. On Linux this works on X11 and on KDE Plasma, GNOME, Pantheon and Cinnamon under Wayland (see Platform Notes).
 - Pins are **freely resizable** — drag any edge or corner.
 - Pins **remember their position and size** during the current session.
 - **Markdown preview** is available inside pins, with a compact layout suited to smaller windows.
@@ -715,7 +729,11 @@ Pins are **always-on-top floating note windows** that stay visible in front of e
 
 ### Pin Window Appearance
 
-Pin windows use the same glass-morphism appearance as the main window. They respond to the same opacity setting in the Appearance panel. On Linux systems without a compositor, pin windows fall back to a solid opaque background.
+Pin windows use the same glass-morphism appearance as the main window, in the app's theme or one of their own. Each note has its own **Opacity** slider under the settings button in its title bar.
+
+By default the opacity applies to the whole note, text included. Turn on **Keep text solid** below the slider to fade only the background, so the text stays at full strength while you see through the note. New notes use your last choice.
+
+On Linux systems without a compositor, pin windows fall back to a solid background and the opacity controls are hidden.
 
 ---
 
@@ -857,14 +875,16 @@ Eight built-in themes change the complete colour palette of the entire app — t
 
 | Theme | Character |
 |-------|-----------|
-| **Dark Glass** | The default. Deep dark background with frosted-glass translucency and a blue accent colour. |
-| **Light** | Clean bright background for daytime or well-lit environments. |
+| **Dark Glass** | The default. Graphite background with frosted-glass translucency and a marigold accent, like a highlighter. |
+| **Light** | Clean bright background with a ballpoint-blue accent for daytime or well-lit environments. |
 | **Midnight** | Pure solid black. No transparency effects whatsoever — maximum contrast, minimal distraction. |
 | **Warm** | Amber and brown tones for a cosy, warm-light feel during long writing sessions. |
 | **Ocean** | Deep teal and blue palette reminiscent of deep water. |
 | **Forest** | Muted greens with an earthy, natural character. |
 | **Nord** | The classic Arctic blue Nord colour scheme. |
 | **Rose** | Dusty rose and mauve tones for a softer dark theme. |
+
+Every theme keeps its secondary text (tab names, toolbar buttons, line numbers, hints, the status bar) at a contrast of at least 4.5:1 against its background, and its main text at 10:1 or more.
 
 ### Background Opacity
 
@@ -874,6 +894,16 @@ A slider controls the transparency of editor panels, from **15% to 100%**:
 - At lower values the glass effect strengthens and your wallpaper becomes partially visible behind the UI
 - The **Midnight** theme disables this slider — it is always fully opaque by design
 
+### Editor Font
+
+| Choice | Description |
+|--------|-------------|
+| **Hyperlegible Mono** | The default. Atkinson Hyperlegible Mono, designed so that 0 and O, 1, l and I look clearly different. |
+| **System mono** | Your system's monospace font (Cascadia Mono or Consolas on Windows, SF Mono on macOS, your distribution's mono font on Linux). |
+| **Sans** | Atkinson Hyperlegible Next, a proportional font for prose. |
+
+The menus and dialogs use Atkinson Hyperlegible Next. Both fonts ship with ZPad, so nothing is downloaded.
+
 ### Line Number Style
 
 Three display styles for line numbers are available:
@@ -881,15 +911,15 @@ Three display styles for line numbers are available:
 | Style | Description |
 |-------|-------------|
 | **Hidden** | No line numbers are shown |
-| **Classic** | Absolute numbers — 1, 2, 3 … counted from the top of the file |
-| **Relative** | Distance from the cursor's current line — useful for keyboard-driven editing styles |
+| **Numbered** | Absolute numbers — 1, 2, 3 … counted from the top of the file |
+| **Relative to cursor** | Distance from the cursor's current line — useful for keyboard-driven editing styles |
 
 ### Accessibility
 
 ZPad honours your operating system's accessibility settings automatically:
 
 - **Reduce Transparency** — when active, all backdrop-blur effects are disabled and panels use near-opaque solid backgrounds
-- **Prefer Reduced Motion** — when active, all entrance animations, spotlight transitions, and UI motion are skipped entirely
+- **Prefer Reduced Motion** — when active, the menu and dialog entrances, the sliding tab indicator, the tour spotlight and the other UI motion are skipped entirely
 - **Focus indicators** — keyboard-navigation outlines use the theme's accent colour at 2 px for clear visibility
 
 ---
@@ -904,7 +934,9 @@ The status bar runs along the bottom edge of the window. It always displays info
 |------|--------------|-----------|
 | **Ln X, Col Y** | Current cursor line and column | Yes — opens the Go to Line dialog |
 | **X lines** | Total number of lines in the file | No |
-| **Xw Yc** | Word count and character count | No |
+| **X words** | Word count | No |
+| **X chars** | Character count | No |
+| **Saved** | Shows for a moment after you save | No |
 
 ### Right Section — Controls & Toggles
 
@@ -913,14 +945,15 @@ The status bar runs along the bottom edge of the window. It always displays info
 | **A−** | Decrease font size |
 | **XXpx** | Current font size (e.g. "14px") — informational |
 | **A+** | Increase font size |
-| **Spaces: X** | Current tab / indent width — informational (display only) |
-| **Wrap On / Wrap Off** | Toggles word wrap |
-| **MD ● / MD** | Toggles Markdown preview. Blue dot appears when active. |
-| **Ln# On / Ln# Off** | Toggles line number visibility |
-| **Auto ● / Auto** | Toggles auto-save. Blue dot appears when active. |
-| **LF / CRLF / CR** *(dropdown)* | Change the line ending format for this file |
-| **UTF-8** *(or other — dropdown)* | Change the character encoding for this file |
-| **Plain Text** | Language mode indicator — informational only |
+| **Spaces: X** *(picker)* | Indent width: 2, 4 or 8 spaces |
+| **Wrap** | Toggles word wrap |
+| **Numbers** | Toggles line number visibility |
+| **Preview** | Toggles the Markdown preview for this tab |
+| **Autosave** | Toggles auto-save |
+| **LF / CRLF / CR** *(picker)* | Change the line ending format for this file |
+| **UTF-8** *(or other, picker)* | Change the character encoding for this file |
+
+A filled square before a toggle's label means it is on.
 
 ---
 
@@ -1076,7 +1109,7 @@ ZPad uses two independent layers to protect your work: explicit auto-save for na
 
 ### Auto-Save
 
-When **Auto ●** is active in the status bar, ZPad saves named files to disk automatically **2 seconds after you stop typing**. Untitled (never-saved) files are not written to disk by auto-save — they are protected by crash recovery instead.
+When **Autosave** is on in the status bar, ZPad saves named files to disk automatically **2 seconds after you stop typing**. Untitled (never-saved) files are not written to disk by auto-save — they are protected by crash recovery instead.
 
 Toggle auto-save by clicking the **Auto** pill. A blue **●** dot appears next to "Auto" when it is enabled. The setting persists across restarts.
 
@@ -1108,6 +1141,8 @@ Recovered buffers appear as **"Recovered: filename"** tabs, clearly labelled so 
 
 ZPad also saves a list of your open named files on exit and reopens them automatically at the next launch. The last active tab is re-selected. Untitled buffers are not part of session restore but are covered by crash recovery.
 
+If a file from last time was moved, renamed or deleted, ZPad skips it and says which one in a short note, instead of showing an error. A file you opened ZPad with (double-click or Open with) opens after the session and becomes the active tab.
+
 ---
 
 ## Large File Support
@@ -1138,7 +1173,7 @@ ZPad keeps a tray icon running so you can access it quickly from the taskbar or 
 
 | Action | What happens |
 |--------|-------------|
-| **Left-click the icon** | Toggle the main window between visible and hidden |
+| **Left-click the icon** | Show and focus the main window (Windows and macOS). On Linux, tray icons don't report clicks, so the icon opens the menu instead. |
 | **Open ZPad** (menu item) | Show and focus the main window |
 | **New Tab** (menu item) | Show the window and open a new untitled tab |
 | **Recent Files** (submenu) | Up to 10 recently opened files — click any to open it |
@@ -1162,7 +1197,7 @@ On Wayland, where applications cannot forcibly steal focus, ZPad instead flashes
 
 ZPad enforces a **single running instance**. Opening a second copy while ZPad is already running causes:
 - The existing window to come to the front and gain focus
-- If the second launch included a file path argument, that file opens in the existing window
+- If the second launch included file paths, those files open in the existing window and the last one becomes the active tab. Relative paths are resolved against the folder the second launch started in.
 - The second process exits immediately without opening a new window
 
 This prevents accidentally having two separate ZPad sessions with duplicate copies of the same files.
@@ -1173,13 +1208,13 @@ ZPad remembers the main window's position and size across restarts. If the saved
 
 ### Command-Line Usage
 
-ZPad accepts a file path as a command-line argument:
+ZPad accepts one or more file paths as command-line arguments:
 
 ```
-zpad /path/to/file.txt
+zpad /path/to/file.txt notes.md
 ```
 
-If ZPad is already running, the file opens in the existing window. If not, a new instance starts with that file open. Paths to directories, non-existent files, or files over 50 MB are rejected with an error at the command line.
+If ZPad is already running, the files open in the existing window. If not, ZPad starts, restores your last session and opens these files on top of it. `file://` URLs work too, and on macOS files opened from Finder go the same way. Directories and paths that don't exist are skipped. Files over 1 MB open in large-file mode, and files over 512 MB are refused with a message.
 
 ---
 
@@ -1188,16 +1223,24 @@ If ZPad is already running, the file opens in the existing window. If not, a new
 ### Linux
 
 - **Wayland:** Full support. Transparent pin windows always work. System tray requires AppIndicator support (see above). The global hotkey falls back to `Ctrl+Shift+.` if `Ctrl+Shift+Space` is captured by an IME.
+- **Notes that stay on top under Wayland:** Wayland gives apps no standard way to keep a window on top, so ZPad handles it per desktop. On KDE Plasma it asks KWin directly and ZPad stays a native Wayland app. On GNOME, Pantheon and Cinnamon ZPad runs through XWayland, which these desktops keep on top, and falls back to native Wayland if XWayland is missing. Set `ZPAD_NATIVE_WAYLAND=1` to always run natively there. Notes then can't stay on top by themselves, but GNOME's window menu (Alt+Space, Always on Top) still works. A `GDK_BACKEND` you set yourself is always respected. On tiling compositors such as Hyprland or sway, use the compositor's own float or pin rules.
 - **X11 with a compositor:** Full support. Transparent windows work correctly on GNOME, KDE Plasma, Cinnamon, XFWM4, and any X11 setup running Compton or Picom.
-- **X11 without a compositor:** Pin windows fall back to opaque solid backgrounds — transparent rendering without a compositor produces visual garbage on raw X11. The main editor window is unaffected. Set the environment variable `ZPAD_FORCE_TRANSPARENT=1` to override compositor detection if you know your system supports transparency.
+- **X11 without a compositor:** The main window and pin windows use solid backgrounds, because transparent rendering without a compositor produces visual garbage on raw X11. The Window opacity setting is hidden there. Set the environment variable `ZPAD_FORCE_TRANSPARENT=1` to override compositor detection if you know your system supports transparency.
+- **Resizing:** Grab any edge or corner of the window. The grab area is 7 pixels wide on the edges and 14 by 14 on the corners, inside the window. It is turned off while the window is maximized.
+- **Opening files:** The .deb and .rpm desktop entries pass the files you open (`Exec=zpad %F`), so Open with and double-click work, also for several files at once.
 
 ### macOS
 
 Full feature support on Apple Silicon and Intel. Native transparency, the global hotkey, and the menu-bar tray icon all work as expected.
 
+- **Window controls:** the standard close, minimize and zoom buttons sit at the top left of the tab bar, and the window resizes from its edges like any Mac window.
+- **Menu bar:** ZPad, Edit, View and Window menus. Quit ZPad (⌘Q) asks about unsaved files first, like the close button. There is no Close Window item, so ⌘W closes the current tab.
+- **Shortcuts:** shown with Mac symbols (⌘, ⌥, ⇧). Option+Z toggles word wrap.
+- **Opening files:** files opened from Finder (double-click or Open With) open in ZPad, whether it was running or not.
+
 ### Windows
 
-Full feature support. Window controls (Minimize, Maximize, Close) are rendered by ZPad inside the tab bar area and match the active theme, rather than using the native Windows title bar.
+Full feature support. Window controls (Minimize, Maximize, Close) are rendered by ZPad inside the tab bar area and match the active theme, rather than using the native Windows title bar. Maximize turns into Restore while the window is maximized, and the window resizes from a 7 pixel band along every edge.
 
 ---
 
@@ -1330,6 +1373,8 @@ No. ZPad has no telemetry, no analytics, no update-check pings, and no cloud con
 | Frontend | React 19 + TypeScript 5 |
 | Editor engine | [CodeMirror 6](https://codemirror.net) |
 | UI styling | Tailwind CSS v4 + custom glass design system |
+| Motion | [GSAP 3](https://gsap.com) |
+| Fonts | [Atkinson Hyperlegible Next and Mono](https://www.brailleinstitute.org/freefont/) (SIL Open Font License), bundled |
 | State management | [Zustand 5](https://zustand-demo.pmnd.rs) |
 | Local database | SQLite — settings, recents, shadow state |
 | Markdown parser | marked 18 + marked-alert, marked-footnote, marked-katex-extension, marked-emoji |

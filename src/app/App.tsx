@@ -1,11 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { platform } from "@tauri-apps/plugin-os";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { Tabs } from "../ui/Tabs";
 import { StatusBar } from "../ui/StatusBar";
-import { AppearancePanel, applyTheme } from "../ui/AppearancePanel";
+import { AppearancePanel, applyEditorFont } from "../ui/AppearancePanel";
+import { applyTheme } from "../theme/themes";
 import { DiffView } from "../ui/DiffView";
 import { LargeFileViewer } from "../ui/LargeFileViewer";
 import { GoToLineModal } from "../ui/GoToLineModal";
@@ -25,9 +27,10 @@ import {
   watchPath, unwatchPath, suppressPath, writeShadow, updateShadowState, scanShadows, deleteShadow,
   pinCreate, pinUpdateContent, pinFocus, pinList, pinClose,
   fileExistsBatch, listDir, listRecent, homeDir,
-  getSetting, setSetting,
+  getSetting, setSetting, takeLaunchPaths,
 } from "../ipc/bridge";
-import { onFileChangedOnDisk, onOpenFile, onNewTab, onPinClosedRestoring, onPinEditStarted, onPinEditEnded, onPinBufferSync, onPinsRestored, onTrayGnomeWaylandWarning } from "../ipc/events";
+import { describeMissing, parseSession, splitSessionPaths } from "./session";
+import { onFileChangedOnDisk, onOpenFile, onLaunchPaths, onNewTab, onPinClosedRestoring, onPinEditStarted, onPinEditEnded, onPinBufferSync, onPinsRestored, onTrayGnomeWaylandWarning } from "../ipc/events";
 import type { EditorApi } from "../editor/Editor";
 import type { MentionLinksOpts, OpenMode } from "../editor/mentionLinks";
 import { invalidateMentionExistence } from "../editor/mentionLinks";
@@ -36,6 +39,8 @@ import { expandHome, resolveRelative, isAbsolute, normalizeSeparators } from "..
 import { MARKDOWN_SHOWCASE } from "../data/markdownShowcase";
 import { Onboarding } from "../ui/Onboarding";
 import { AboutModal } from "../ui/AboutModal";
+import { ResizeHandles } from "../ui/ResizeHandles";
+import { IS_MAC } from "../util/keys";
 
 const Editor = lazy(() => import("../editor/Editor"));
 const MarkdownPreview = lazy(() => import("../ui/MarkdownPreview"));
@@ -66,9 +71,8 @@ export function App() {
   } = useBufferStore();
 
   const pushToast = useToastStore((s) => s.pushToast);
-  const isMac = useMemo(() => {
-    try { return platform() === "macos"; } catch { return false; }
-  }, []);
+  const isMac = IS_MAC;
+  const [opaque, setOpaque] = useState(() => document.documentElement.classList.contains("zp-opaque"));
 
   const layoutRoot = useLayoutStore((s) => s.root);
   const activePaneId = useLayoutStore((s) => s.activePaneId);
@@ -77,8 +81,8 @@ export function App() {
 
   const {
     wordWrap, lineNumbers, lineNumberStyle, fontSize, tabSize, distractionFree,
-    theme, windowOpacity, autoSave,
-    toggleDistractionFree, setWordWrap, setLineNumbers, adjustFontSize, setAutoSave,
+    theme, windowOpacity, autoSave, editorFont,
+    toggleDistractionFree, setWordWrap, setLineNumbers, adjustFontSize, setAutoSave, setTabSize,
   } = useSettingsStore();
 
   const [cursorLine, setCursorLine] = useState(1);
@@ -97,8 +101,10 @@ export function App() {
   const [mdPreviewBuffers, setMdPreviewBuffers] = useState<Set<string>>(new Set());
 
   const [linkedBufferIds, setLinkedBufferIds] = useState<Set<string>>(new Set());
+  const [savedTick, setSavedTick] = useState(0);
   const [saveConfirm, setSaveConfirm] = useState<{
     title: string;
+    mode: "close" | "quit";
     onSave: () => void;
     onDiscard: () => void;
     onCancel: () => void;
@@ -137,37 +143,41 @@ export function App() {
   const pinsByBufferIdRef = useRef<Map<string, string>>(new Map());
   const pinSyncTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
-
   useEffect(() => {
-
     if (startupDoneRef.current) return;
     startupDoneRef.current = true;
 
     async function startup() {
-
-
       let sessionPaths: string[] = [];
       try {
-        const raw = await getSetting("zpad-session");
-        if (raw) sessionPaths = JSON.parse(raw);
+        sessionPaths = parseSession(await getSetting("zpad-session"));
       } catch {  }
 
+      let exists: boolean[] = [];
+      if (sessionPaths.length) {
+        try { exists = await fileExistsBatch(sessionPaths); } catch { exists = []; }
+      }
+      const { present, missing } = splitSessionPaths(sessionPaths, exists);
 
-      for (const p of sessionPaths) {
+      for (const p of present) {
         try { await openPath(p); }
         catch {  }
       }
 
+      await openLaunchPaths();
 
       if (useBufferStore.getState().buffers.length === 0) addBuffer();
 
+      const gone = describeMissing(missing);
+      if (gone) {
+        for (const p of missing) removeRecent(p).catch(() => {});
+        pushToast({ kind: "info", title: gone.title, message: gone.message, durationMs: 8000 });
+      }
 
       try {
         const LARGE_SHADOW_THRESHOLD = 5_000_000;
         const shadows = await scanShadows();
         for (const s of shadows) {
-
-
           if (s.content.length > LARGE_SHADOW_THRESHOLD) {
             deleteShadow(s.buffer_uuid).catch(() => {});
             continue;
@@ -177,8 +187,6 @@ export function App() {
             ? useBufferStore.getState().buffers.find((b) => b.path === s.origin_path)
             : null;
           if (existing) {
-
-
             if (existing.isLargeFile) {
               deleteShadow(s.buffer_uuid).catch(() => {});
               continue;
@@ -188,7 +196,6 @@ export function App() {
             deleteShadow(s.buffer_uuid).catch(() => {});
             writeShadow({ bufferUuid: existing.id, content: s.content, originPath: existing.path, encoding: s.encoding, eol: s.eol }).catch(() => {});
           } else {
-
             const newId = addBuffer({
               title: s.origin_path
                 ? `Recovered: ${s.origin_path.replace(/\\/g, "/").split("/").pop() ?? "file"}`
@@ -211,17 +218,13 @@ export function App() {
     startup();
     refreshPinList();
     homeDir().then((h) => { homeRef.current = h; }).catch(() => {});
-
   }, []);
-
 
   useEffect(() => {
     getSetting("onboarding_complete")
       .then((val) => { if (!val) setShowOnboarding(true); })
       .catch(() => setShowOnboarding(true));
-
   }, []);
-
 
   useEffect(() => {
     const sessionSaveTimer = { id: undefined as ReturnType<typeof setTimeout> | undefined };
@@ -260,25 +263,35 @@ export function App() {
     }).catch(() => {});
   }
 
+  useEffect(() => {
+    applyTheme(theme, opaque ? 1 : windowOpacity);
+  }, [theme, windowOpacity, opaque]);
 
   useEffect(() => {
-    applyTheme(theme, windowOpacity);
-  }, [theme, windowOpacity]);
+    invoke<boolean>("window_opaque")
+      .then((o) => {
+        document.documentElement.classList.toggle("zp-opaque", o);
+        setOpaque(o);
+      })
+      .catch(() => {});
+    const unsub = listen("menu:about", () => setShowAbout(true));
+    return () => { unsub.then((fn) => fn()); };
+  }, []);
 
+  useEffect(() => {
+    applyEditorFont(editorFont);
+  }, [editorFont]);
 
   useEffect(() => {
     const unsub = onPinsRestored(() => refreshPinList());
     return () => { unsub.then((fn) => fn()); };
-
   }, []);
-
 
   useEffect(() => {
     function syncFromBuffers() {
       const { buffers: bufs, activeId: actId } = useBufferStore.getState();
       const layout = useLayoutStore.getState();
       const leaves = walkLeaves(layout.root);
-
 
       if (!layoutInitRef.current) {
         if (bufs.length === 0) return;
@@ -287,14 +300,12 @@ export function App() {
         return;
       }
 
-
       const known = new Set(bufs.map((b) => b.id));
       for (const leaf of leaves) {
         for (const tid of leaf.tabIds) {
           if (!known.has(tid)) layout.removeTabFromPane(leaf.id, tid);
         }
       }
-
 
       const refreshedLeaves = walkLeaves(useLayoutStore.getState().root);
       const placed = new Set<string>();
@@ -304,7 +315,6 @@ export function App() {
           useLayoutStore.getState().addTabToActive(b.id, b.id === actId);
         }
       }
-
 
       if (actId) {
         const cur = useLayoutStore.getState();
@@ -322,7 +332,6 @@ export function App() {
     return () => unsub();
   }, []);
 
-
   useEffect(() => {
     const unsub = useLayoutStore.subscribe((state, prev) => {
       if (state.root === prev.root && state.activePaneId === prev.activePaneId) return;
@@ -334,7 +343,6 @@ export function App() {
     return () => unsub();
   }, []);
 
-
   useEffect(() => {
     const unsub = onTrayGnomeWaylandWarning(() => {
       pushToast({
@@ -345,9 +353,7 @@ export function App() {
       });
     });
     return () => { unsub.then((fn) => fn()); };
-
   }, []);
-
 
   useEffect(() => {
     return () => {
@@ -362,19 +368,16 @@ export function App() {
     };
   }, []);
 
-
   useEffect(() => {
     const unsub = onFileChangedOnDisk(async (changedPath) => {
       const buf = useBufferStore.getState().buffers.find((b) => b.path === changedPath);
       if (!buf) return;
-
 
       if (buf.isLargeFile) return;
       let fc;
       try {
         fc = await readFile(changedPath);
       } catch {
-
         pushToast({
           kind: "warning",
           title: "File deleted on disk",
@@ -383,7 +386,6 @@ export function App() {
         });
         return;
       }
-
 
       if (fc.content === buf.savedContent) return;
       if (buf.isDirty) {
@@ -402,22 +404,22 @@ export function App() {
       }
     });
     return () => { unsub.then((fn) => fn()); };
-
   }, []);
-
 
   useEffect(() => {
     const unsub = onOpenFile((path) => openPath(path));
     return () => { unsub.then((fn) => fn()); };
+  }, []);
 
+  useEffect(() => {
+    const unsub = onLaunchPaths(() => { openLaunchPaths(); });
+    return () => { unsub.then((fn) => fn()); };
   }, []);
 
   useEffect(() => {
     const unsub = onNewTab(() => addBuffer());
     return () => { unsub.then((fn) => fn()); };
-
   }, []);
-
 
   useEffect(() => {
     const win = getCurrentWindow();
@@ -426,7 +428,6 @@ export function App() {
       for (const p of e.payload.paths) openPath(p);
     });
     return () => { unlisten.then((fn) => fn()); };
-
   }, []);
 
   useEffect(() => {
@@ -442,7 +443,6 @@ export function App() {
       }
     });
     return () => { unsub.then((fn) => fn()); };
-
   }, []);
 
   useEffect(() => {
@@ -451,16 +451,12 @@ export function App() {
       if (cur && cur.content !== content) updateContent(originBufferUuid, content);
     });
     return () => { unsub.then((fn) => fn()); };
-
   }, []);
-
 
   useEffect(() => {
     const win = getCurrentWindow();
 
     async function quitNow() {
-
-
       const allBuffers = useBufferStore.getState().buffers;
       await Promise.allSettled(
         allBuffers.map((b) => {
@@ -497,6 +493,7 @@ export function App() {
         return new Promise<boolean>((resolve) => {
           setSaveConfirm({
             title: buf.title,
+            mode: "quit",
             onSave: async () => {
               setSaveConfirm(null);
               const state = useBufferStore.getState();
@@ -515,7 +512,6 @@ export function App() {
                   state.markSaved(b.id);
                   deleteShadow(b.id).catch(() => {});
                 } else {
-
                   resolve(false);
                   return;
                 }
@@ -524,7 +520,6 @@ export function App() {
             },
             onDiscard: async () => {
               setSaveConfirm(null);
-
 
               resolve(await processNext(rest));
             },
@@ -540,9 +535,7 @@ export function App() {
       if (proceed) await quitNow();
     });
     return () => { unlisten.then((fn) => fn()); };
-
   }, []);
-
 
   useEffect(() => {
     const unsubStart = onPinEditStarted(({ originBufferUuid }) => {
@@ -556,23 +549,17 @@ export function App() {
       unsubStart.then((fn) => fn());
       unsubEnd.then((fn) => fn());
     };
-
   }, []);
-
 
   useEffect(() => {
     function handler(e: KeyboardEvent) {
       const ctrl = e.ctrlKey || e.metaKey;
 
-
       if (e.key === "Escape" && diffView) { setDiffView(null); return; }
-
 
       if (e.key === "F1") { e.preventDefault(); setShowOnboarding(true); return; }
 
-
       if (e.key === "F11") { e.preventDefault(); toggleDistractionFree(); return; }
-
 
       if (ctrl && (e.key === "\\" || e.key === "|")) {
         e.preventDefault();
@@ -580,13 +567,11 @@ export function App() {
         return;
       }
 
-
       if (ctrl && e.shiftKey && (e.key === "W" || e.key === "w")) {
         e.preventDefault();
         useLayoutStore.getState().closeActivePane();
         return;
       }
-
 
       if (ctrl && e.altKey) {
         const dirMap: Record<string, "left" | "right" | "up" | "down"> = {
@@ -603,18 +588,15 @@ export function App() {
       if (!ctrl) return;
 
       switch (e.key) {
-
         case "n": case "N":
           e.preventDefault();
           handleNewTab();
           break;
 
-
         case "w": case "W":
           e.preventDefault();
           if (activeId) closeBuffer(activeId);
           break;
-
 
         case "o":
           if (!e.shiftKey) { e.preventDefault(); handleOpenFile(); }
@@ -625,13 +607,11 @@ export function App() {
           else { e.preventDefault(); setShowRecent((v) => !v); }
           break;
 
-
         case "s": case "S":
           e.preventDefault();
           if (e.shiftKey) handleSaveAs();
           else handleSave();
           break;
-
 
         case "=": case "+":
           e.preventDefault();
@@ -646,39 +626,32 @@ export function App() {
           useSettingsStore.getState().setFontSize(14);
           break;
 
-
         case "g": case "G":
           e.preventDefault();
           setGoToLine(true);
           break;
 
-
         case "f": case "F":
           if (e.shiftKey) { e.preventDefault(); setCrossTabSearch(true); }
           break;
 
-
         case "p": case "P":
           if (e.shiftKey) { e.preventDefault(); handlePinActive(); }
           break;
-
 
         case "q": case "Q":
           e.preventDefault();
           getCurrentWindow().close();
           break;
 
-
         case "Tab":
           e.preventDefault();
           cycleTab(e.shiftKey ? -1 : 1);
           break;
 
-
         case "t": case "T":
           if (e.shiftKey) { e.preventDefault(); reopenLastClosedTab(); }
           break;
-
 
         default: {
           const n = parseInt(e.key, 10);
@@ -691,9 +664,8 @@ export function App() {
       }
     }
 
-
     function altHandler(e: KeyboardEvent) {
-      if (e.altKey && (e.key === "z" || e.key === "Z")) {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyZ") {
         e.preventDefault();
         setWordWrap(!wordWrap);
       }
@@ -714,6 +686,11 @@ export function App() {
     useBufferStore.getState().setActive(buffers[next].id);
   }
 
+  async function openLaunchPaths() {
+    let paths: string[] = [];
+    try { paths = await takeLaunchPaths(); } catch { return; }
+    for (const p of paths) await openPath(p);
+  }
 
   async function openPath(path: string, existingBufferId?: string, opts?: { background?: boolean }) {
     const priorActive = opts?.background ? useBufferStore.getState().activeId : null;
@@ -729,7 +706,6 @@ export function App() {
       const title = path.replace(/\\/g, "/").split("/").pop() ?? path;
 
       if (!meta.large) {
-
         const fc = await readFile(path);
         if (existingBufferId) {
           setBufferMeta(existingBufferId, { path, title, encoding: fc.encoding, bom: fc.bom, eol: fc.eol });
@@ -748,8 +724,6 @@ export function App() {
           watchPath(path).catch(() => {});
         }
       } else {
-
-
         let bufferId = existingBufferId;
         if (!bufferId) {
           const untitled = useBufferStore.getState().buffers.find((b) => !b.path && !b.isDirty && b.content === "");
@@ -759,8 +733,6 @@ export function App() {
           } else {
             bufferId = addBuffer({ path, title, content: "", savedContent: "", encoding: meta.encoding, bom: meta.bom, eol: meta.eol, isLargeFile: true, fileSize: meta.size });
           }
-
-
         } else {
           setBufferMeta(bufferId, { path, title, encoding: meta.encoding, bom: meta.bom, eol: meta.eol, isLargeFile: true, fileSize: meta.size });
           updateContent(bufferId, "");
@@ -822,7 +794,7 @@ export function App() {
       markSaved(buf.id);
       deleteShadow(buf.id).catch(() => {});
       addRecent(buf.path).catch(() => {});
-      pushToast({ kind: "success", title: "Saved", durationMs: 1500 });
+      setSavedTick((t) => t + 1);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       pushToast({ kind: "error", title: "Save failed", message: msg, durationMs: 0 });
@@ -844,7 +816,7 @@ export function App() {
       deleteShadow(buf.id).catch(() => {});
       addRecent(path).catch(() => {});
       watchPath(path).catch(() => {});
-      pushToast({ kind: "success", title: "Saved", durationMs: 1500 });
+      setSavedTick((t) => t + 1);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       pushToast({ kind: "error", title: "Save failed", message: msg, durationMs: 0 });
@@ -872,7 +844,6 @@ export function App() {
         closedTabsStack.current.shift();
       }
     }
-
 
     const t1 = autoSaveTimers.current.get(id);
     if (t1) { clearTimeout(t1); autoSaveTimers.current.delete(id); }
@@ -913,6 +884,7 @@ export function App() {
     if (!buf || !buf.isDirty || buf.content === "") { doCloseBuffer(id); return; }
     setSaveConfirm({
       title: buf.title,
+      mode: "close",
       onSave: async () => {
         setSaveConfirm(null);
         await saveBuffer(id);
@@ -920,7 +892,6 @@ export function App() {
       },
       onDiscard: () => {
         setSaveConfirm(null);
-
 
         deleteShadow(id).catch(() => {});
         doCloseBuffer(id);
@@ -940,6 +911,7 @@ export function App() {
       const proceed = await new Promise<boolean>((resolve) => {
         setSaveConfirm({
           title: buf.title,
+          mode: "close",
           onSave: async () => {
             setSaveConfirm(null);
             await saveBuffer(id);
@@ -948,7 +920,6 @@ export function App() {
           },
           onDiscard: () => {
             setSaveConfirm(null);
-
 
             deleteShadow(id).catch(() => {});
             doCloseBuffer(id);
@@ -992,6 +963,8 @@ export function App() {
         await suppressPath(buf.path, 2500);
         await writeFile({ path: buf.path, content: buf.content, encoding: buf.encoding, bom: buf.bom ?? false, eol: buf.eol });
         useBufferStore.getState().markSaved(id);
+        deleteShadow(id).catch(() => {});
+        setSavedTick((t) => t + 1);
       } else {
         const path = await showSaveDialog(buf.title);
         if (path) {
@@ -1000,6 +973,8 @@ export function App() {
           await writeFile({ path, content: buf.content, encoding: buf.encoding, bom: buf.bom ?? false, eol: buf.eol });
           useBufferStore.getState().setBufferMeta(id, { path, title });
           useBufferStore.getState().markSaved(id);
+          deleteShadow(id).catch(() => {});
+          setSavedTick((t) => t + 1);
           addRecent(path).catch(() => {});
           watchPath(path).catch(() => {});
         }
@@ -1032,11 +1007,9 @@ export function App() {
     }
   }
 
-
   const handleContentChange = useCallback(
     (id: string, content: string) => {
       updateContent(id, content);
-
 
       const linkedPin = pinsByBufferIdRef.current.get(id);
       if (linkedPin) {
@@ -1045,7 +1018,6 @@ export function App() {
           pinUpdateContent(linkedPin, content).catch(() => {});
         }, 300));
       }
-
 
       clearTimeout(shadowStateTimers.current.get(id));
       shadowStateTimers.current.set(
@@ -1057,7 +1029,6 @@ export function App() {
         }, 50)
       );
 
-
       clearTimeout(shadowTimers.current.get(id));
       shadowTimers.current.set(
         id,
@@ -1067,7 +1038,6 @@ export function App() {
           writeShadow({ bufferUuid: id, content, originPath: buf.path, encoding: buf.encoding, eol: buf.eol }).catch(() => {});
         }, SHADOW_MS)
       );
-
 
       clearTimeout(autoSaveTimers.current.get(id));
       if (useSettingsStore.getState().autoSave) {
@@ -1097,14 +1067,12 @@ export function App() {
     if (pinUuid) pinFocus(pinUuid).catch(() => {});
   }
 
-
   function handleEditorMount(bufferId: string, api: EditorApi) {
     editorApis.current.set(bufferId, api);
   }
   function handleEditorUnmount(bufferId: string) {
     editorApis.current.delete(bufferId);
   }
-
 
   const resolveMentionPath = useCallback((raw: string, anchorPath: string | null): string => {
     const expanded = expandHome(raw.trim(), homeRef.current);
@@ -1159,12 +1127,10 @@ export function App() {
     setMentionPreview({ path, anchor, broken });
   }, []);
   const handleMentionPreviewHide = useCallback(() => {
-
     setTimeout(() => {
       setMentionPreview((cur) => cur);
     }, 0);
   }, []);
-
 
   const buildMentionOpts = useCallback((bufferId: string): MentionLinksOpts => ({
     resolvePath: (raw) => {
@@ -1183,7 +1149,6 @@ export function App() {
     },
     fileExistsBatch: (paths) => fileExistsBatch(paths),
   }), [resolveMentionPath, handleMentionOpen, handleMentionCreate, handleMentionPreviewShow, handleMentionPreviewHide]);
-
 
   function openShowcase() {
     const newId = addBuffer({
@@ -1207,18 +1172,15 @@ export function App() {
     setShowOnboarding(false);
   }
 
-
   function handleGoToLine(line: number) {
     if (activeId) editorApis.current.get(activeId)?.goToLine(line);
   }
-
 
   useEffect(() => {
     if (!activeId) return;
     const pos = editorApis.current.get(activeId)?.getCursorPosition();
     if (pos) { setCursorLine(pos.line); setCursorCol(pos.col); }
   }, [activeId]);
-
 
   const active = getActive();
   useEffect(() => {
@@ -1227,9 +1189,14 @@ export function App() {
     const dirty = active.isDirty ? "● " : "";
     win.setTitle(`${dirty}${active.title} — ZPad`).catch(() => {});
   }, [active?.title, active?.isDirty]);
-  const wordCount = active ? countWords(active.content) : 0;
+  const deferredContent = useDeferredValue(active?.content ?? "");
+  const wordCount = useMemo(() => countWords(deferredContent), [deferredContent]);
+  const lineCount = useMemo(() => {
+    let n = 1;
+    for (let i = deferredContent.indexOf("\n"); i !== -1; i = deferredContent.indexOf("\n", i + 1)) n++;
+    return n;
+  }, [deferredContent]);
   const charCount = active?.content.length ?? 0;
-  const lineCount = active ? active.content.split("\n").length : 1;
 
   return (
     <div
@@ -1240,6 +1207,13 @@ export function App() {
         <Tabs
           onOpenFile={handleOpenFile}
           onNewTab={handleNewTab}
+          onSave={handleSave}
+          onSaveAs={handleSaveAs}
+          onGoToLine={() => setGoToLine(true)}
+          onSearchAll={() => setCrossTabSearch(true)}
+          onToggleFocus={toggleDistractionFree}
+          onQuit={() => getCurrentWindow().close()}
+          isMac={isMac}
           onCloseBuffer={closeBuffer}
           onCloseOthers={closeOthers}
           onCloseLeft={closeLeft}
@@ -1281,7 +1255,6 @@ export function App() {
                 rightTitle: d.leftTitle,
                 leftContent: d.rightContent,
                 rightContent: d.leftContent,
-
 
                 rightPath: undefined,
               }))}
@@ -1390,6 +1363,8 @@ export function App() {
           charCount={charCount}
           lineCount={lineCount}
           autoSave={autoSave}
+          savedTick={savedTick}
+          onSetTabSize={setTabSize}
           mdPreview={!!activeId && mdPreviewBuffers.has(activeId)}
           onToggleWordWrap={() => setWordWrap(!wordWrap)}
           onToggleLineNumbers={() => setLineNumbers(!lineNumbers)}
@@ -1412,7 +1387,7 @@ export function App() {
 
 
       {showAppearancePanel && (
-        <AppearancePanel onClose={() => setShowAppearancePanel(false)} />
+        <AppearancePanel opaque={opaque} onClose={() => setShowAppearancePanel(false)} />
       )}
 
       {showRecent && (
@@ -1433,6 +1408,7 @@ export function App() {
       {saveConfirm && (
         <SaveConfirmModal
           title={saveConfirm.title}
+          mode={saveConfirm.mode}
           onSave={saveConfirm.onSave}
           onDiscard={saveConfirm.onDiscard}
           onCancel={saveConfirm.onCancel}
@@ -1462,6 +1438,7 @@ export function App() {
 
       {showOnboarding && (
         <Onboarding
+          isMac={isMac}
           onFinish={handleFinishOnboarding}
           onSkip={handleSkipOnboarding}
         />
@@ -1470,6 +1447,8 @@ export function App() {
       {showAbout && (
         <AboutModal onClose={() => setShowAbout(false)} />
       )}
+
+      {!isMac && <ResizeHandles />}
 
       {mentionPreview && (
         <MentionPreviewPopover

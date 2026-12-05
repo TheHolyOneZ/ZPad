@@ -22,24 +22,21 @@ interface ToastStore {
   dismissToast: (id: string) => void;
 }
 
-const DEFAULT_DURATION_MS = 4000;
+const DEFAULT_DURATION_MS = 5000;
 
-export const useToastStore = create<ToastStore>((set, get) => ({
+const MAX_TOASTS = 4;
+
+export const useToastStore = create<ToastStore>((set) => ({
   toasts: [],
 
   pushToast(toast) {
     const id = toast.id ?? `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
     const duration = toast.durationMs ?? DEFAULT_DURATION_MS;
     const next: Toast = { ...toast, id, durationMs: duration };
-    set((s) => ({ toasts: [...s.toasts, next] }));
-    if (duration > 0) {
-      setTimeout(() => {
-
-        if (get().toasts.some((t) => t.id === id)) {
-          get().dismissToast(id);
-        }
-      }, duration);
-    }
+    set((s) => {
+      const rest = s.toasts.filter((t) => t.id !== id && !(t.title === next.title && t.message === next.message));
+      return { toasts: [...rest, next].slice(-MAX_TOASTS) };
+    });
     return id;
   },
 

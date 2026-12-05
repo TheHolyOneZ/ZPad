@@ -41,7 +41,6 @@ function getActivePaneInternal(root: PaneNode, paneId: string) {
 }
 
 function collapseEmptyPanes(root: PaneNode, preferredActiveId: string): { root: PaneNode; activePaneId: string } {
-
   let cur = root;
   while (true) {
     const leaves = walkLeaves(cur);
@@ -214,6 +213,5 @@ export const useLayoutStore = create<LayoutStore>((set, get) => {
     },
   };
 });
-
 
 export { findLeafByTab, walkLeaves };

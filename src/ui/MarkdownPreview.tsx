@@ -10,7 +10,6 @@ import "katex/dist/katex.min.css";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
 interface MarkdownPreviewProps {
-
   content: string;
 
   title?: string;
@@ -19,7 +18,6 @@ interface MarkdownPreviewProps {
 
   compact?: boolean;
 }
-
 
 function escapeHtml(s: string) {
   return s
@@ -42,7 +40,6 @@ function slugify(text: string, used: Map<string, number>): string {
   used.set(base, seen + 1);
   return seen === 0 ? base : `${base}-${seen}`;
 }
-
 
 interface Frontmatter {
   data: Record<string, string | string[]>;
@@ -73,7 +70,6 @@ function splitFrontmatter(src: string): Frontmatter {
   return { data, body: src.slice(m[0].length) };
 }
 
-
 const highlightExt = {
   name: "highlight",
   level: "inline" as const,
@@ -94,7 +90,6 @@ const highlightExt = {
     return `<mark class="zp-md-mark">${this.parser.parseInline(token.tokens)}</mark>`;
   },
 };
-
 
 const subscriptExt = {
   name: "subscript",
@@ -117,7 +112,6 @@ const subscriptExt = {
   },
 };
 
-
 const superscriptExt = {
   name: "superscript",
   level: "inline" as const,
@@ -139,7 +133,6 @@ const superscriptExt = {
   },
 };
 
-
 const emojiExt = {
   name: "emoji",
   level: "inline" as const,
@@ -158,7 +151,6 @@ const emojiExt = {
     return `<span class="zp-md-emoji" aria-label="${escapeHtml(token.raw)}">${token.char}</span>`;
   },
 };
-
 
 const defListExt = {
   name: "defList",
@@ -190,7 +182,6 @@ const defListExt = {
     return `<dl class="zp-md-dl"><dt>${term}</dt>${dds}</dl>`;
   },
 };
-
 
 interface ParsedDoc {
   html: string;
@@ -307,7 +298,6 @@ function buildMarked() {
   };
 }
 
-
 interface TocItem {
   id: string;
   text: string;
@@ -327,7 +317,6 @@ function extractToc(html: string): TocItem[] {
   });
   return items;
 }
-
 
 let mermaidPromise: Promise<any> | null = null;
 async function getMermaid() {
@@ -364,7 +353,6 @@ async function renderMermaid(host: HTMLElement) {
   }
 }
 
-
 export function MarkdownPreview({
   content,
   title,
@@ -375,19 +363,16 @@ export function MarkdownPreview({
   const [showToc, setShowToc] = useState(false);
   const [debounced, setDebounced] = useState(content);
 
-
   useEffect(() => {
     const t = setTimeout(() => setDebounced(content), 120);
     return () => clearTimeout(t);
   }, [content]);
-
 
   const marker = useMemo(() => buildMarked(), []);
 
   const { metadata, rendered, hasMermaid } = useMemo(() => {
     const { data, body } = splitFrontmatter(debounced);
     const parsed = marker.parse(body);
-
 
     const safe = DOMPurify.sanitize(parsed.html, {
       USE_PROFILES: { html: true, svg: true, mathMl: true },
@@ -400,13 +385,11 @@ export function MarkdownPreview({
 
   const toc = useMemo(() => extractToc(rendered), [rendered]);
 
-
   useEffect(() => {
     const host = containerRef.current;
     if (!host || !hasMermaid) return;
     renderMermaid(host);
   }, [rendered, hasMermaid]);
-
 
   useEffect(() => {
     const root = containerRef.current;
@@ -448,7 +431,6 @@ export function MarkdownPreview({
             const el = root.querySelector(href);
             el?.scrollIntoView({ behavior: "smooth", block: "start" });
           } catch {
-
           }
           return;
         }
@@ -471,7 +453,6 @@ export function MarkdownPreview({
       const el = root.querySelector("#" + CSS.escape(id));
       el?.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch {
-
     }
   }
 
@@ -480,7 +461,7 @@ export function MarkdownPreview({
   return (
     <div
       className="zp-md-host h-full flex flex-col"
-      style={{ background: "var(--zp-bg-1)", fontSize }}
+      style={{ background: compact ? "transparent" : "var(--zp-bg-1)", fontSize }}
     >
 
       {!compact && <div
@@ -527,16 +508,15 @@ export function MarkdownPreview({
               padding: "2px 8px",
               borderRadius: 5,
               border: `1px solid ${showToc ? "var(--zp-accent-dim)" : "var(--zp-border-hair)"}`,
-              background: showToc ? "rgba(122,162,255,0.10)" : "transparent",
+              background: showToc ? "var(--zp-accent-soft)" : "transparent",
               color: showToc ? "var(--zp-accent)" : "var(--zp-text-2)",
               fontFamily: "var(--font-ui)",
-              fontSize: 10,
-              fontWeight: 600,
-              letterSpacing: "0.05em",
+              fontSize: 11.5,
+              fontWeight: 500,
               cursor: "pointer",
             }}
           >
-            TOC
+            Contents
           </button>
         )}
       </div>}
@@ -550,7 +530,7 @@ export function MarkdownPreview({
         >
           {hasMetadata && (
             <div className="zp-md-frontmatter">
-              <div className="zp-md-frontmatter-title">FRONTMATTER</div>
+              <div className="zp-md-frontmatter-title">Front matter</div>
               <dl>
                 {Object.entries(metadata).map(([k, v]) => (
                   <div key={k} className="zp-md-frontmatter-row">
@@ -592,14 +572,13 @@ export function MarkdownPreview({
           >
             <div
               style={{
-                fontSize: 9,
-                letterSpacing: "0.12em",
+                fontSize: 12,
                 fontWeight: 700,
-                color: "var(--zp-text-3)",
+                color: "var(--zp-text-2)",
                 marginBottom: 10,
               }}
             >
-              CONTENTS
+              Contents
             </div>
             {toc.length === 0 ? (
               <div style={{ color: "var(--zp-text-3)", fontSize: 11 }}>

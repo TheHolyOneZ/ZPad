@@ -1,14 +1,21 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import "@fontsource/atkinson-hyperlegible-next/400.css";
+import "@fontsource/atkinson-hyperlegible-next/400-italic.css";
+import "@fontsource/atkinson-hyperlegible-next/500.css";
+import "@fontsource/atkinson-hyperlegible-next/700.css";
+import "@fontsource/atkinson-hyperlegible-mono/400.css";
+import "@fontsource/atkinson-hyperlegible-mono/700.css";
 import "./styles/tailwind.css";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
+import { applyTheme } from "./theme/themes";
 
+applyTheme("dark-glass", 1);
 
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 
 const params = new URLSearchParams(window.location.search);
 const windowType = params.get("window");
-
 
 if (params.get("opaque") === "true" || (window as unknown as { __ZPAD_OPAQUE__?: boolean }).__ZPAD_OPAQUE__) {
   document.documentElement.classList.add("zp-opaque");

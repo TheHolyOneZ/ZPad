@@ -1,10 +1,11 @@
 pub mod encoding;
-pub mod large_file;
 pub mod fs_ops;
+pub mod large_file;
+pub mod on_top;
 pub mod path_guard;
-pub mod platform;
-pub mod watcher;
-pub mod shadow;
 pub mod pins;
+pub mod platform;
 pub mod settings;
+pub mod shadow;
+pub mod watcher;
 pub mod window_guard;

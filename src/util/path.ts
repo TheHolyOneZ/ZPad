@@ -1,5 +1,3 @@
-
-
 export function basename(p: string): string {
   return normalizeSeparators(p).split("/").pop() ?? p;
 }
@@ -34,7 +32,6 @@ function joinPath(a: string, b: string): string {
   const bN = normalizeSeparators(b).replace(/^\/+/, "");
   return `${aN}/${bN}`;
 }
-
 
 export function resolveRelative(p: string, anchorFile: string | null): string | null {
   if (!p) return null;

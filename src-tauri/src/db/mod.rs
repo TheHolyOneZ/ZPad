@@ -3,11 +3,7 @@ use std::path::Path;
 
 const SCHEMA: &str = include_str!("schema.sql");
 
-
-const MIGRATIONS: &[&str] = &[
-
-    SCHEMA,
-];
+const MIGRATIONS: &[&str] = &[SCHEMA];
 
 pub fn open(path: &Path) -> Result<Connection> {
     let conn = Connection::open(path)?;

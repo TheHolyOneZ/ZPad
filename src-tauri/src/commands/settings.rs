@@ -43,7 +43,8 @@ pub async fn set_setting(
             conn.execute(
                 "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
                 rusqlite::params![key, value],
-            ).map_err(|e| format!("DB error: {e}"))?;
+            )
+            .map_err(|e| format!("DB error: {e}"))?;
         }
         Ok::<_, String>(())
     })

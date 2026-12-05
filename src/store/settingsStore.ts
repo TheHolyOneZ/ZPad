@@ -1,9 +1,11 @@
 import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 import { getSetting, setSetting } from "../ipc/bridge";
+import type { ThemeName } from "../theme/themes";
 
-export type ThemeName = "dark-glass" | "light" | "midnight" | "warm" | "ocean" | "forest" | "nord" | "rose";
+export type { ThemeName };
 export type LineNumberStyle = "on" | "relative";
+export type EditorFont = "hyperlegible" | "system-mono" | "sans";
 
 interface SettingsStore {
   wordWrap: boolean;
@@ -16,6 +18,7 @@ interface SettingsStore {
   windowOpacity: number;
   lineNumberStyle: LineNumberStyle;
   autoSave: boolean;
+  editorFont: EditorFont;
 
   setWordWrap: (v: boolean) => void;
   setLineNumbers: (v: boolean) => void;
@@ -28,8 +31,8 @@ interface SettingsStore {
   setWindowOpacity: (v: number) => void;
   setLineNumberStyle: (v: LineNumberStyle) => void;
   setAutoSave: (v: boolean) => void;
+  setEditorFont: (v: EditorFont) => void;
 }
-
 
 const ipcStorage: StateStorage = {
   getItem: async (name) => {
@@ -68,19 +71,21 @@ export const useSettingsStore = create<SettingsStore>()(
       windowOpacity: 1.0,
       lineNumberStyle: "on" as LineNumberStyle,
       autoSave: false,
+      editorFont: "hyperlegible" as EditorFont,
 
       setWordWrap: (v) => set({ wordWrap: v }),
       setLineNumbers: (v) => set({ lineNumbers: v }),
       setFontSize: (v) => set({ fontSize: Math.max(8, Math.min(32, v)) }),
       adjustFontSize: (delta) =>
         set((s) => ({ fontSize: Math.max(8, Math.min(32, s.fontSize + delta)) })),
-      setTabSize: (v) => set({ tabSize: v }),
+      setTabSize: (v) => set({ tabSize: [2, 4, 8].includes(v) ? v : 4 }),
       toggleDistractionFree: () => set((s) => ({ distractionFree: !s.distractionFree })),
       setHotkey: (v) => set({ hotkey: v }),
       setTheme: (v) => set({ theme: v }),
       setWindowOpacity: (v) => set({ windowOpacity: Math.max(0.15, Math.min(1.0, v)) }),
       setLineNumberStyle: (v) => set({ lineNumberStyle: v }),
       setAutoSave: (v) => set({ autoSave: v }),
+      setEditorFont: (v) => set({ editorFont: v }),
     }),
     {
       name: "zpad-settings",
@@ -95,6 +100,7 @@ export const useSettingsStore = create<SettingsStore>()(
         windowOpacity: s.windowOpacity,
         lineNumberStyle: s.lineNumberStyle,
         autoSave: s.autoSave,
+        editorFont: s.editorFont,
       }),
     }
   )

@@ -27,11 +27,12 @@ pub async fn write_file(
 
     state.suppressions.insert(
         target.clone(),
-        SuppressionEntry { until: Instant::now() + Duration::from_millis(600) },
+        SuppressionEntry {
+            until: Instant::now() + Duration::from_millis(600),
+        },
     );
 
     let bytes = encode_content(&content, &encoding, bom, &eol)?;
-
 
     let file_name = target
         .file_name()
@@ -39,7 +40,8 @@ pub async fn write_file(
         .ok_or("Invalid target filename")?;
     let tmp = target.with_file_name(format!("{file_name}.zpad-tmp"));
 
-    tokio::fs::write(&tmp, &bytes).await
+    tokio::fs::write(&tmp, &bytes)
+        .await
         .map_err(|e| format!("Write temp failed: {e}"))?;
     tokio::fs::rename(&tmp, &target).await.map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
@@ -68,7 +70,8 @@ pub async fn add_recent(
             conn.execute(
                 "INSERT OR REPLACE INTO recents (path, last_opened_at) VALUES (?1, ?2)",
                 rusqlite::params![path, now],
-            ).map_err(|e| format!("DB error: {e}"))?;
+            )
+            .map_err(|e| format!("DB error: {e}"))?;
         }
         Ok::<_, String>(())
     })
@@ -86,12 +89,17 @@ pub async fn list_recent(
     tokio::task::spawn_blocking(move || {
         let guard = db.lock().map_err(|e| format!("DB lock poisoned: {e}"))?;
         let conn = guard.as_ref().ok_or("DB not initialized")?;
-        let mut stmt = conn.prepare(
-            "SELECT path, last_opened_at FROM recents ORDER BY last_opened_at DESC LIMIT 20",
-        ).map_err(|e| format!("DB error: {e}"))?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT path, last_opened_at FROM recents ORDER BY last_opened_at DESC LIMIT 20",
+            )
+            .map_err(|e| format!("DB error: {e}"))?;
         let items = stmt
             .query_map([], |row| {
-                Ok(RecentFile { path: row.get(0)?, last_opened_at: row.get(1)? })
+                Ok(RecentFile {
+                    path: row.get(0)?,
+                    last_opened_at: row.get(1)?,
+                })
             })
             .map_err(|e| format!("Query error: {e}"))?
             .filter_map(|r| r.ok())
@@ -113,8 +121,11 @@ pub async fn remove_recent(
     tokio::task::spawn_blocking(move || {
         let guard = db.lock().map_err(|e| format!("DB lock poisoned: {e}"))?;
         if let Some(conn) = guard.as_ref() {
-            conn.execute("DELETE FROM recents WHERE path = ?1", rusqlite::params![path])
-                .map_err(|e| format!("DB error: {e}"))?;
+            conn.execute(
+                "DELETE FROM recents WHERE path = ?1",
+                rusqlite::params![path],
+            )
+            .map_err(|e| format!("DB error: {e}"))?;
         }
         Ok::<_, String>(())
     })
@@ -138,7 +149,8 @@ pub async fn file_exists_batch(
     require_main(&window)?;
     let mut out = Vec::with_capacity(paths.len());
     for p in paths {
-        let exists = tokio::fs::metadata(&p).await
+        let exists = tokio::fs::metadata(&p)
+            .await
             .map(|m| m.is_file())
             .unwrap_or(false);
         out.push(exists);
@@ -154,15 +166,11 @@ pub struct DirEntry {
 }
 
 #[tauri::command]
-pub async fn list_dir(
-    window: WebviewWindow,
-    prefix: String,
-) -> Result<Vec<DirEntry>, String> {
+pub async fn list_dir(window: WebviewWindow, prefix: String) -> Result<Vec<DirEntry>, String> {
     require_main(&window)?;
     if prefix.contains('\0') {
         return Err("Invalid prefix".to_string());
     }
-
 
     let p = std::path::Path::new(&prefix);
     let (dir, filter_prefix) = if p.is_dir() {
@@ -173,7 +181,11 @@ pub async fn list_dir(
         } else {
             parent.to_path_buf()
         };
-        let basename = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+        let basename = p
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
         (parent, basename)
     } else {
         return Err("Cannot resolve directory".to_string());
@@ -184,15 +196,24 @@ pub async fn list_dir(
     }
 
     let mut entries = Vec::new();
-    let mut rd = tokio::fs::read_dir(&dir).await
+    let mut rd = tokio::fs::read_dir(&dir)
+        .await
         .map_err(|e| format!("read_dir failed: {e}"))?;
     let include_dotfiles = filter_prefix.starts_with('.');
     let filter_lower = filter_prefix.to_lowercase();
 
-    while let Some(entry) = rd.next_entry().await.map_err(|e| format!("read_dir entry: {e}"))? {
+    while let Some(entry) = rd
+        .next_entry()
+        .await
+        .map_err(|e| format!("read_dir entry: {e}"))?
+    {
         let name = entry.file_name().to_string_lossy().to_string();
-        if !include_dotfiles && name.starts_with('.') { continue; }
-        if !filter_lower.is_empty() && !name.to_lowercase().contains(&filter_lower) { continue; }
+        if !include_dotfiles && name.starts_with('.') {
+            continue;
+        }
+        if !filter_lower.is_empty() && !name.to_lowercase().contains(&filter_lower) {
+            continue;
+        }
         let meta = match entry.metadata().await {
             Ok(m) => m,
             Err(_) => continue,
@@ -200,11 +221,16 @@ pub async fn list_dir(
         entries.push(DirEntry {
             name,
             is_dir: meta.is_dir(),
-            size: if meta.is_file() { Some(meta.len()) } else { None },
+            size: if meta.is_file() {
+                Some(meta.len())
+            } else {
+                None
+            },
         });
-        if entries.len() >= 100 { break; }
+        if entries.len() >= 100 {
+            break;
+        }
     }
-
 
     entries.sort_by(|a, b| match (a.is_dir, b.is_dir) {
         (true, false) => std::cmp::Ordering::Less,

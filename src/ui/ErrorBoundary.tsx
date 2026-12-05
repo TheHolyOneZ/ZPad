@@ -39,7 +39,7 @@ export class ErrorBoundary extends Component<Props, State> {
           </p>
           <button
             onClick={this.reset}
-            className="zp-glass-2 px-4 py-2 rounded text-sm hover:bg-white/10 transition-colors"
+            className="zp-glass-2 px-4 py-2 rounded text-sm hover:bg-[var(--zp-hover)] transition-colors"
             style={{ border: "1px solid var(--zp-border-strong)", color: "var(--zp-text-1)" }}
           >
             Try again

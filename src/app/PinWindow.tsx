@@ -6,31 +6,34 @@ import {
   pinSetAlwaysOnTop, pinClose, pinGet,
 } from "../ipc/bridge";
 import type { EditorApi } from "../editor/Editor";
-import { applyTheme } from "../ui/AppearancePanel";
+import { applyEditorFont } from "../ui/AppearancePanel";
+import { applyTheme, THEME_ORDER, THEMES } from "../theme/themes";
 import { useSettingsStore, type ThemeName } from "../store/settingsStore";
+import { Icon } from "../ui/primitives/Icon";
+import { ResizeHandles } from "../ui/ResizeHandles";
+import { IS_MAC } from "../util/keys";
 
 const Editor = lazy(() => import("../editor/Editor"));
 const MarkdownPreview = lazy(() => import("../ui/MarkdownPreview"));
 
 const params = new URLSearchParams(window.location.search);
 const PIN_UUID = params.get("id") ?? "";
+const SOLID_TEXT_KEY = "zpad-pin-solid-text";
 
-
-const PIN_THEME_SWATCHES: Array<{ name: ThemeName; label: string; accent: string }> = [
-  { name: "dark-glass", label: "Dark Glass", accent: "#7aa2ff" },
-  { name: "light",      label: "Light",      accent: "#4a6ef7" },
-  { name: "midnight",   label: "Midnight",   accent: "#22d3ee" },
-  { name: "warm",       label: "Warm",       accent: "#e09a60" },
-  { name: "ocean",      label: "Ocean",      accent: "#00d4ff" },
-  { name: "forest",     label: "Forest",     accent: "#4cdb7d" },
-  { name: "nord",       label: "Nord",       accent: "#88c0d0" },
-  { name: "rose",       label: "Rose",       accent: "#f070a0" },
-];
+function readSolidText() {
+  try {
+    return localStorage.getItem(SOLID_TEXT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 export function PinWindow() {
   const [content, setContent] = useState("");
   const [opacity, setOpacity] = useState(0.9);
+  const [solidText, setSolidText] = useState(readSolidText);
   const [alwaysOnTop, setAlwaysOnTop] = useState(true);
+  const opaque = useMemo(() => document.documentElement.classList.contains("zp-opaque"), []);
   const [layoutMode, setLayoutMode] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
 
@@ -44,11 +47,11 @@ export function PinWindow() {
 
   const [pinTheme, setPinTheme] = useState<ThemeName | null>(null);
   const appTheme = useSettingsStore((s) => s.theme);
+  const editorFont = useSettingsStore((s) => s.editorFont);
   const editorApi = useRef<EditorApi | null>(null);
   const contentTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const externalUpdateRef = useRef(false);
   const win = useMemo(() => getCurrentWindow(), []);
-
 
   useEffect(() => {
     pinGet(PIN_UUID).then((pin) => {
@@ -59,34 +62,31 @@ export function PinWindow() {
     }).catch(() => {});
   }, []);
 
+  const fade = opaque ? 1 : opacity;
+  const windowFade = solidText ? 1 : fade;
 
   useEffect(() => {
-    document.documentElement.style.opacity = String(opacity);
-  }, [opacity]);
-
-
-  useEffect(() => {
-    applyTheme(pinTheme ?? appTheme, 1);
-  }, [pinTheme, appTheme]);
-
+    document.documentElement.style.opacity = String(windowFade);
+  }, [windowFade]);
 
   useEffect(() => {
-    win.setAlwaysOnTop(alwaysOnTop).catch(() => {});
-    pinSetAlwaysOnTop(PIN_UUID, alwaysOnTop).catch(() => {});
-  }, [alwaysOnTop]);
+    applyTheme(pinTheme ?? appTheme, solidText ? fade : 1, solidText);
+  }, [pinTheme, appTheme, solidText, fade]);
 
+  useEffect(() => {
+    applyEditorFont(editorFont);
+  }, [editorFont]);
 
   useEffect(() => {
     if (!autoHide) return;
     const unBlur = win.onFocusChanged(({ payload: focused }) => {
-      document.documentElement.style.opacity = focused ? String(opacity) : "0.15";
+      document.documentElement.style.opacity = focused ? String(windowFade) : "0.15";
     });
     return () => {
       unBlur.then((fn) => fn());
-      document.documentElement.style.opacity = String(opacity);
+      document.documentElement.style.opacity = String(windowFade);
     };
-  }, [autoHide, opacity]);
-
+  }, [autoHide, windowFade]);
 
   useEffect(() => {
     const closingRef = { value: false };
@@ -98,9 +98,7 @@ export function PinWindow() {
       win.destroy().catch(() => win.close());
     });
     return () => { unlisten.then((fn) => fn()); };
-
   }, []);
-
 
   useEffect(() => {
     const unsub = listen<string>("pin:content-updated", (e) => {
@@ -114,12 +112,10 @@ export function PinWindow() {
     return () => { unsub.then((fn) => fn()); };
   }, []);
 
-
   useEffect(() => {
     const unsub = listen<boolean>("pin:layout-mode", (e) => setLayoutMode(e.payload));
     return () => { unsub.then((fn) => fn()); };
   }, []);
-
 
   useEffect(() => {
     const unlisten = win.onResized(async () => {
@@ -135,7 +131,6 @@ export function PinWindow() {
       unlisten.then((fn) => fn());
       unlistenMove.then((fn) => fn());
     };
-
   }, []);
 
   const handleChange = useCallback((c: string) => {
@@ -148,7 +143,19 @@ export function PinWindow() {
   }, []);
 
   function handleToggleAlwaysOnTop() {
-    setAlwaysOnTop((v) => !v);
+    const next = !alwaysOnTop;
+    setAlwaysOnTop(next);
+    pinSetAlwaysOnTop(PIN_UUID, next).catch(() => {});
+  }
+
+  function handleToggleSolidText() {
+    const next = !solidText;
+    setSolidText(next);
+    try {
+      localStorage.setItem(SOLID_TEXT_KEY, next ? "1" : "0");
+    } catch {
+      return;
+    }
   }
 
   function handleOpacityChange(v: number) {
@@ -157,8 +164,6 @@ export function PinWindow() {
   }
 
   async function handleClose(restore: boolean) {
-
-
     try {
       await pinClose(PIN_UUID, restore);
     } catch {
@@ -171,161 +176,96 @@ export function PinWindow() {
       className="h-screen flex flex-col overflow-hidden"
       style={{ borderRadius: 12, border: "1px solid var(--zp-border-strong)", overflow: "hidden" }}
     >
-
-      <div
-        className="zp-glass-3 flex items-center px-2 h-7 gap-1 shrink-0 select-none"
-        style={{ borderBottom: "1px solid var(--zp-border-hair)" }}
-        data-tauri-drag-region
-      >
-
-        <svg width="8" height="12" viewBox="0 0 8 12" fill="var(--zp-text-3)" style={{ flexShrink: 0 }} data-tauri-drag-region>
-          <circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/>
-          <circle cx="2" cy="6" r="1.2"/><circle cx="6" cy="6" r="1.2"/>
-          <circle cx="2" cy="10" r="1.2"/><circle cx="6" cy="10" r="1.2"/>
-        </svg>
-
-
-        <span
-          className="text-xs flex-1 truncate"
-          style={{ color: "var(--zp-text-3)", fontFamily: "var(--font-ui)", fontSize: "0.65rem" }}
-          data-tauri-drag-region
-        >
-          {isLinked ? "● linked" : "note"} · {PIN_UUID.slice(0, 6)}
+      <div className="zp-pin-head zp-glass-3" data-tauri-drag-region>
+        <Icon name="grip" size={14} stroke={2.4} style={{ color: "var(--zp-text-3)", flexShrink: 0 }} data-tauri-drag-region />
+        <span className="zp-pin-label" data-tauri-drag-region>
+          {isLinked ? "Linked note" : "Note"}
         </span>
-
-
-        <button
-          onClick={() => setMdMode((v) => !v)}
-          className="flex items-center justify-center h-5 rounded hover:bg-white/10 transition-colors"
-          style={{
-            color: mdMode ? "var(--zp-accent)" : "var(--zp-text-3)",
-            fontSize: "0.6rem",
-            fontFamily: "var(--font-ui)",
-            fontWeight: 700,
-            padding: "0 4px",
-            letterSpacing: "0.02em",
-          }}
-          title={mdMode ? "Switch to plain text editor" : "Switch to Markdown preview"}
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          MD
-        </button>
-
-
-        <button
-          onClick={() => setShowSettings((v) => !v)}
-          className="flex items-center justify-center w-5 h-5 rounded hover:bg-white/10 transition-colors"
-          style={{ color: showSettings ? "var(--zp-accent)" : "var(--zp-text-3)" }}
-          title="Pin settings"
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.4">
-            <circle cx="5" cy="5" r="1.5"/>
-            <path d="M5 1v1M5 8v1M1 5h1M8 5h1M2.1 2.1l.7.7M7.2 7.2l.7.7M7.9 2.1l-.7.7M2.8 7.2l-.7.7"/>
-          </svg>
-        </button>
-
-
-        <button
-          onClick={handleToggleAlwaysOnTop}
-          className="flex items-center justify-center w-5 h-5 rounded hover:bg-white/10 transition-colors"
-          style={{ color: alwaysOnTop ? "var(--zp-accent)" : "var(--zp-text-3)" }}
-          title={alwaysOnTop ? "Always on top: ON (click to disable)" : "Always on top: OFF (click to enable)"}
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <path d="M5 1v6M2 4l3-3 3 3M2 9h6"/>
-          </svg>
-        </button>
-
-
-        <button
-          onClick={() => handleClose(true)}
-          className="flex items-center justify-center w-5 h-5 rounded hover:bg-white/10 transition-colors"
-          style={{ color: "var(--zp-text-3)" }}
-          title="Send back to tab and close pin"
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <rect x="1" y="3" width="8" height="6" rx="1"/>
-            <path d="M3 3V2a2 2 0 014 0v1"/>
-          </svg>
-        </button>
-
-
-        <button
-          onClick={() => handleClose(false)}
-          className="flex items-center justify-center w-5 h-5 rounded hover:bg-red-500/30 transition-colors"
-          style={{ color: "var(--zp-text-3)" }}
-          title="Close and discard (no tab restore)"
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          <svg width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <path d="M1 1l6 6M7 1L1 7"/>
-          </svg>
-        </button>
+        <PinButton label={mdMode ? "Edit as text" : "Show Markdown preview"} pressed={mdMode} onClick={() => setMdMode((v) => !v)}>
+          <span style={{ fontSize: 11, fontWeight: 700 }}>MD</span>
+        </PinButton>
+        <PinButton label="Note settings" pressed={showSettings} onClick={() => setShowSettings((v) => !v)}>
+          <Icon name="sliders" size={14} />
+        </PinButton>
+        <PinButton label={alwaysOnTop ? "Stays on top of other windows. Click to stop." : "Keep on top of other windows"} pressed={alwaysOnTop} onClick={handleToggleAlwaysOnTop}>
+          <Icon name="onTop" size={14} />
+        </PinButton>
+        <PinButton label="Close and open as a tab" onClick={() => handleClose(true)}>
+          <Icon name="toTab" size={14} />
+        </PinButton>
+        <PinButton label="Close without opening a tab" danger onClick={() => handleClose(false)}>
+          <Icon name="x" size={13} />
+        </PinButton>
       </div>
 
-
       {showSettings && (
-        <div
-          className="zp-glass-2 shrink-0 px-3 py-2 border-b border-[var(--zp-border-hair)]"
-          style={{ display: "flex", flexDirection: "column", gap: 6 }}
-        >
-
-          <div className="flex items-center gap-2">
-            <span style={{ color: "var(--zp-text-3)", fontSize: "0.65rem", fontFamily: "var(--font-ui)", minWidth: 52 }}>Opacity</span>
-            <input
-              type="range" min={0.1} max={1} step={0.05} value={opacity}
-              onChange={(e) => handleOpacityChange(parseFloat(e.target.value))}
-              style={{ flex: 1, accentColor: "var(--zp-accent)", cursor: "pointer" }}
-            />
-            <span style={{ color: "var(--zp-text-3)", fontSize: "0.65rem", fontFamily: "var(--font-mono)", minWidth: 28 }}>
-              {Math.round(opacity * 100)}%
-            </span>
+        <div className="zp-pin-settings zp-glass-2">
+          {!opaque && (
+            <>
+              <label className="zp-pin-row">
+                <span className="zp-pin-key">Opacity</span>
+                <input
+                  className="zp-range"
+                  type="range" min={0.1} max={1} step={0.05} value={opacity}
+                  onChange={(e) => handleOpacityChange(parseFloat(e.target.value))}
+                />
+                <span className="zp-pin-val">{Math.round(opacity * 100)}%</span>
+              </label>
+              <div className="zp-pin-row">
+                <span className="zp-pin-key" />
+                <PinToggle
+                  label="Keep text solid"
+                  title="Only the background fades. Text stays at full strength."
+                  on={solidText}
+                  onClick={handleToggleSolidText}
+                />
+              </div>
+            </>
+          )}
+          <div className="zp-pin-row">
+            <span className="zp-pin-key">Text size</span>
+            <button type="button" className="zp-sb-item zp-sb-step" aria-label="Smaller text" onClick={() => setFontSize((v) => Math.max(9, v - 1))}>A−</button>
+            <span className="zp-pin-val" style={{ minWidth: 34, textAlign: "center" }}>{fontSize}px</span>
+            <button type="button" className="zp-sb-item zp-sb-step" aria-label="Larger text" onClick={() => setFontSize((v) => Math.min(24, v + 1))}>A+</button>
           </div>
-
-
-          <div className="flex items-center gap-2">
-            <span style={{ color: "var(--zp-text-3)", fontSize: "0.65rem", fontFamily: "var(--font-ui)", minWidth: 52 }}>Font</span>
-            <button onClick={() => setFontSize((v) => Math.max(9, v - 1))} style={settingsBtnStyle}>A−</button>
-            <span style={{ color: "var(--zp-text-2)", fontSize: "0.65rem", fontFamily: "var(--font-mono)", minWidth: 24, textAlign: "center" }}>{fontSize}px</span>
-            <button onClick={() => setFontSize((v) => Math.min(24, v + 1))} style={settingsBtnStyle}>A+</button>
+          <div className="zp-pin-row" style={{ flexWrap: "wrap", gap: 2 }}>
+            <PinToggle label="Wrap" on={wordWrap} onClick={() => setWordWrap((v) => !v)} />
+            <PinToggle label="Numbers" on={showLineNumbers} onClick={() => setShowLineNumbers((v) => !v)} />
+            <PinToggle label="Fade when unfocused" on={autoHide} onClick={() => setAutoHide((v) => !v)} />
+            <PinToggle label="Read only" on={readOnly} onClick={() => setReadOnly((v) => !v)} />
           </div>
-
-
-          <div className="flex items-center gap-3 flex-wrap">
-            <ToggleChip label="Wrap" active={wordWrap} onClick={() => setWordWrap((v) => !v)} />
-            <ToggleChip label="Ln#" active={showLineNumbers} onClick={() => setShowLineNumbers((v) => !v)} />
-            <ToggleChip label="Auto-hide" active={autoHide} onClick={() => setAutoHide((v) => !v)} title="Fade when unfocused" />
-            <ToggleChip label="Read-only" active={readOnly} onClick={() => setReadOnly((v) => !v)} />
-          </div>
-
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <span style={{ color: "var(--zp-text-3)", fontSize: "0.65rem", fontFamily: "var(--font-ui)", minWidth: 52 }}>Theme</span>
-            <ThemeSwatch
-              label="Auto"
-              selected={pinTheme === null}
+          <div className="zp-pin-row" role="radiogroup" aria-label="Note theme" style={{ flexWrap: "wrap", gap: 6 }}>
+            <span className="zp-pin-key">Theme</span>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={pinTheme === null}
+              className="zp-pin-swatch zp-pin-swatch-auto"
               onClick={() => setPinTheme(null)}
-              accent={null}
-              title="Follow the main app theme"
-            />
-            {PIN_THEME_SWATCHES.map((t) => (
-              <ThemeSwatch
-                key={t.name}
-                label={t.label}
-                selected={pinTheme === t.name}
-                onClick={() => setPinTheme(t.name)}
-                accent={t.accent}
-              />
+              title="Same as the main window"
+            >
+              Same as app
+            </button>
+            {THEME_ORDER.map((name) => (
+              <button
+                key={name}
+                type="button"
+                role="radio"
+                aria-checked={pinTheme === name}
+                aria-label={THEMES[name].label}
+                title={THEMES[name].label}
+                className="zp-pin-swatch"
+                onClick={() => setPinTheme(name)}
+                style={{ background: `rgb(${THEMES[name].bg1.join(",")})`, color: THEMES[name].accent }}
+              >
+                <span style={{ width: 8, height: 8, borderRadius: 2, background: THEMES[name].accent }} />
+              </button>
             ))}
           </div>
         </div>
       )}
 
-
-      <div className="flex-1 min-h-0 relative" style={{ background: "var(--zp-bg-1)" }}>
+      <div className="zp-pin-body flex-1 min-h-0 relative" style={{ background: "var(--zp-bg-1)" }}>
         <Suspense fallback={null}>
           {mdMode ? (
             <MarkdownPreview
@@ -357,69 +297,37 @@ export function PinWindow() {
           </>
         )}
       </div>
+      {!IS_MAC && <ResizeHandles />}
     </div>
   );
 }
 
-const settingsBtnStyle: React.CSSProperties = {
-  background: "rgba(255,255,255,0.06)",
-  border: "1px solid var(--zp-border-hair)",
-  borderRadius: 4,
-  color: "var(--zp-text-2)",
-  fontSize: "0.65rem",
-  padding: "1px 5px",
-  cursor: "pointer",
-  fontFamily: "var(--font-ui)",
-};
-
-function ThemeSwatch({
-  label, selected, onClick, accent, title,
-}: { label: string; selected: boolean; onClick: () => void; accent: string | null; title?: string }) {
+function PinButton({ label, pressed, danger, onClick, children }: {
+  label: string;
+  pressed?: boolean;
+  danger?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
   return (
     <button
-      onClick={onClick}
-      title={title ?? label}
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 4,
-        width: accent ? 16 : "auto",
-        height: 16,
-        padding: accent ? 0 : "0 6px",
-        borderRadius: accent ? 999 : 4,
-        background: accent ?? "rgba(255,255,255,0.04)",
-        border: `1px solid ${selected ? "var(--zp-accent)" : "var(--zp-border-hair)"}`,
-        boxShadow: selected ? "0 0 0 2px var(--zp-accent-dim)" : "none",
-        color: selected ? "var(--zp-accent)" : "var(--zp-text-3)",
-        fontSize: "0.6rem",
-        fontFamily: "var(--font-ui)",
-        cursor: "pointer",
-        transition: "border-color 120ms ease, box-shadow 120ms ease, color 120ms ease",
-      }}
+      type="button"
+      className={`zp-pin-btn${danger ? " zp-pin-btn-danger" : ""}`}
+      aria-pressed={pressed}
       aria-label={label}
+      title={label}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={onClick}
     >
-      {!accent && label}
+      {children}
     </button>
   );
 }
 
-function ToggleChip({ label, active, onClick, title }: { label: string; active: boolean; onClick: () => void; title?: string }) {
+function PinToggle({ label, on, onClick, title }: { label: string; on: boolean; onClick: () => void; title?: string }) {
   return (
-    <button
-      onClick={onClick}
-      title={title}
-      style={{
-        background: active ? "rgba(122,162,255,0.15)" : "rgba(255,255,255,0.04)",
-        border: `1px solid ${active ? "var(--zp-accent)" : "var(--zp-border-hair)"}`,
-        borderRadius: 4,
-        color: active ? "var(--zp-accent)" : "var(--zp-text-3)",
-        fontSize: "0.65rem",
-        padding: "1px 6px",
-        cursor: "pointer",
-        fontFamily: "var(--font-ui)",
-      }}
-    >
+    <button type="button" className="zp-sb-item" aria-pressed={on} onClick={onClick} title={title}>
+      <span className="zp-led" aria-hidden="true" />
       {label}
     </button>
   );

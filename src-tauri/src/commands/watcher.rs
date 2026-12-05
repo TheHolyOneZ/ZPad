@@ -26,16 +26,11 @@ pub fn init_watcher(
                 let now = Instant::now();
                 for event in events {
                     for path in &event.paths {
-
-
-                        let state = suppressions
-                            .get(path)
-                            .map(|e| e.until > now);
+                        let state = suppressions.get(path).map(|e| e.until > now);
 
                         let suppressed = match state {
                             Some(true) => true,
                             Some(false) => {
-
                                 suppressions.remove(path);
                                 false
                             }
@@ -82,7 +77,10 @@ pub async fn watch_path(
 
     watcher.watched_paths.insert(path_buf, ());
 
-    let mut entry = watcher.watched_dirs.entry(watch_target.clone()).or_insert(0);
+    let mut entry = watcher
+        .watched_dirs
+        .entry(watch_target.clone())
+        .or_insert(0);
     let new_count = *entry + 1;
     *entry = new_count;
     drop(entry);
@@ -155,7 +153,9 @@ pub async fn suppress_path(
     let path_buf = PathBuf::from(&path);
     state.suppressions.insert(
         path_buf,
-        SuppressionEntry { until: Instant::now() + Duration::from_millis(ms) },
+        SuppressionEntry {
+            until: Instant::now() + Duration::from_millis(ms),
+        },
     );
     Ok(())
 }

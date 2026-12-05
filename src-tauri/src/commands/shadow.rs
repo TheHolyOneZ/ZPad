@@ -45,7 +45,10 @@ fn restrict_dir_permissions(dir: &PathBuf) {
 fn restrict_dir_permissions(_dir: &PathBuf) {}
 
 fn validate_uuid(uuid: &str) -> Result<(), String> {
-    if uuid.is_empty() || uuid.len() > 64 || !uuid.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+    if uuid.is_empty()
+        || uuid.len() > 64
+        || !uuid.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    {
         return Err("Invalid buffer UUID".to_string());
     }
     Ok(())
@@ -77,17 +80,23 @@ pub async fn write_shadow(
 
     let base_mtime = origin_path.as_deref().map(origin_mtime).unwrap_or(0);
 
-    let header = ShadowHeader { origin_path, encoding, eol, base_mtime };
+    let header = ShadowHeader {
+        origin_path,
+        encoding,
+        eol,
+        base_mtime,
+    };
     let header_json = serde_json::to_string(&header).map_err(|e| e.to_string())?;
     let full = format!("{}{}{}", header_json, SEPARATOR, content);
 
     let tmp_path = dir.join(format!("{}.zpad.tmp", buffer_uuid));
-    tokio::fs::write(&tmp_path, full).await
+    tokio::fs::write(&tmp_path, full)
+        .await
         .map_err(|e| format!("Write shadow failed: {e}"))?;
-    tokio::fs::rename(&tmp_path, &file_path).await
+    tokio::fs::rename(&tmp_path, &file_path)
+        .await
         .map_err(|e| format!("Shadow rename failed: {e}"))
 }
-
 
 #[tauri::command]
 pub async fn update_shadow_state(
@@ -103,10 +112,17 @@ pub async fn update_shadow_state(
     validate_uuid(&buffer_uuid)?;
     let state = app.state::<AppState>();
     let mut map = state.shadow_map.lock().map_err(|e| e.to_string())?;
-    map.insert(buffer_uuid, ShadowEntry { content, origin_path, encoding, eol });
+    map.insert(
+        buffer_uuid,
+        ShadowEntry {
+            content,
+            origin_path,
+            encoding,
+            eol,
+        },
+    );
     Ok(())
 }
-
 
 #[cfg_attr(not(unix), allow(dead_code))]
 pub fn flush_shadow_map_to_disk_sync(app: &AppHandle) {
@@ -121,7 +137,9 @@ pub fn flush_shadow_map_to_disk_sync(app: &AppHandle) {
         };
         map.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
     };
-    if entries.is_empty() { return; }
+    if entries.is_empty() {
+        return;
+    }
 
     let dir = match shadows_dir(app) {
         Ok(d) => d,
@@ -129,7 +147,9 @@ pub fn flush_shadow_map_to_disk_sync(app: &AppHandle) {
     };
 
     for (uuid, entry) in entries {
-        if validate_uuid(&uuid).is_err() { continue; }
+        if validate_uuid(&uuid).is_err() {
+            continue;
+        }
         let header = ShadowHeader {
             origin_path: entry.origin_path,
             encoding: entry.encoding,
@@ -147,17 +167,25 @@ pub fn flush_shadow_map_to_disk_sync(app: &AppHandle) {
 }
 
 #[tauri::command]
-pub async fn scan_shadows(window: WebviewWindow, app: AppHandle) -> Result<Vec<ShadowInfo>, String> {
+pub async fn scan_shadows(
+    window: WebviewWindow,
+    app: AppHandle,
+) -> Result<Vec<ShadowInfo>, String> {
     require_main(&window)?;
     let dir = shadows_dir(&app)?;
     let mut shadows = Vec::new();
 
-    let mut entries = tokio::fs::read_dir(&dir).await
+    let mut entries = tokio::fs::read_dir(&dir)
+        .await
         .map_err(|e| format!("Read dir error: {e}"))?;
 
     while let Ok(Some(entry)) = entries.next_entry().await {
         let path = entry.path();
-        if path.to_str().map(|s| s.ends_with(".zpad.tmp")).unwrap_or(false) {
+        if path
+            .to_str()
+            .map(|s| s.ends_with(".zpad.tmp"))
+            .unwrap_or(false)
+        {
             let _ = tokio::fs::remove_file(&path).await;
             continue;
         }
@@ -211,8 +239,15 @@ pub async fn delete_shadow(
     }
     let dir = shadows_dir(&app)?;
     let file_path = dir.join(format!("{}.zpad", buffer_uuid));
-    tokio::fs::remove_file(&file_path).await.or_else(|e| {
-        if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }
-    }).map_err(|e| format!("Delete shadow failed: {e}"))?;
+    tokio::fs::remove_file(&file_path)
+        .await
+        .or_else(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                Ok(())
+            } else {
+                Err(e)
+            }
+        })
+        .map_err(|e| format!("Delete shadow failed: {e}"))?;
     Ok(())
 }

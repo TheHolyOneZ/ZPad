@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WebviewWindowBuilder};
 use std::time::{SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WebviewWindowBuilder};
 
+use crate::commands::on_top;
 use crate::commands::platform::supports_transparent_windows;
 use crate::commands::window_guard::{require_main, require_main_or_pin};
 use crate::state::AppState;
@@ -35,9 +36,12 @@ fn open_pin_window(app: &AppHandle, pin: &PinRecord) -> Result<(), String> {
         return Ok(());
     }
     let transparent = supports_transparent_windows();
-    let url = format!("index.html?window=pin&id={}&opaque={}", pin.uuid, !transparent);
+    let url = format!(
+        "index.html?window=pin&id={}&opaque={}",
+        pin.uuid, !transparent
+    );
     WebviewWindowBuilder::new(app, &label, tauri::WebviewUrl::App(url.into()))
-        .title(format!("Pin {}", &pin.uuid[..6]))
+        .title(on_top::pin_title(&pin.uuid))
         .inner_size(pin.w as f64, pin.h as f64)
         .position(pin.x as f64, pin.y as f64)
         .decorations(false)
@@ -47,6 +51,9 @@ fn open_pin_window(app: &AppHandle, pin: &PinRecord) -> Result<(), String> {
         .resizable(true)
         .build()
         .map_err(|e| e.to_string())?;
+    if pin.always_on_top {
+        on_top::keep_above(&pin.uuid, true);
+    }
     Ok(())
 }
 
@@ -74,7 +81,10 @@ pub fn pin_create(
             id,
             uuid: uuid.clone(),
             content,
-            x: 100, y: 100, w: 400, h: 300,
+            x: 100,
+            y: 100,
+            w: 400,
+            h: 300,
             opacity: 0.9,
             always_on_top: true,
             origin_buffer_uuid,
@@ -102,12 +112,16 @@ pub fn pin_update_content(
         conn.execute(
             "UPDATE pins SET content = ?1, updated_at = ?2 WHERE uuid = ?3",
             rusqlite::params![content, now, uuid],
-        ).map_err(|e| e.to_string())?;
-        let orig: Option<String> = conn.query_row(
-            "SELECT origin_buffer_uuid FROM pins WHERE uuid = ?1",
-            [&uuid],
-            |row| row.get(0),
-        ).ok().flatten();
+        )
+        .map_err(|e| e.to_string())?;
+        let orig: Option<String> = conn
+            .query_row(
+                "SELECT origin_buffer_uuid FROM pins WHERE uuid = ?1",
+                [&uuid],
+                |row| row.get(0),
+            )
+            .ok()
+            .flatten();
         (orig, format!("pin-{}", uuid))
     };
 
@@ -117,11 +131,14 @@ pub fn pin_update_content(
 
     if let Some(orig_uuid) = origin_buffer_uuid {
         if let Some(main) = app.get_webview_window("main") {
-            let _ = main.emit("pin:buffer-sync", serde_json::json!({
-                "pinUuid": uuid,
-                "originBufferUuid": orig_uuid,
-                "content": content,
-            }));
+            let _ = main.emit(
+                "pin:buffer-sync",
+                serde_json::json!({
+                    "pinUuid": uuid,
+                    "originBufferUuid": orig_uuid,
+                    "content": content,
+                }),
+            );
         }
     }
     Ok(())
@@ -144,7 +161,8 @@ pub fn pin_update_geometry(
     conn.execute(
         "UPDATE pins SET x=?1, y=?2, w=?3, h=?4, updated_at=?5 WHERE uuid=?6",
         rusqlite::params![x, y, w, h, now, uuid],
-    ).map_err(|e| e.to_string())?;
+    )
+    .map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -162,7 +180,8 @@ pub fn pin_set_opacity(
     conn.execute(
         "UPDATE pins SET opacity=?1, updated_at=?2 WHERE uuid=?3",
         rusqlite::params![opacity, now, uuid],
-    ).map_err(|e| e.to_string())?;
+    )
+    .map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -182,11 +201,13 @@ pub fn pin_set_always_on_top(
         conn.execute(
             "UPDATE pins SET always_on_top=?1, updated_at=?2 WHERE uuid=?3",
             rusqlite::params![always_on_top as i64, now, uuid],
-        ).map_err(|e| e.to_string())?;
+        )
+        .map_err(|e| e.to_string())?;
     }
     let label = format!("pin-{}", uuid);
     if let Some(w) = app.get_webview_window(&label) {
         let _ = w.set_always_on_top(always_on_top);
+        on_top::keep_above(&uuid, always_on_top);
     }
     Ok(())
 }
@@ -203,11 +224,11 @@ pub fn pin_close(
     let content = {
         let db_guard = state.db.lock().map_err(|e| e.to_string())?;
         let conn = db_guard.as_ref().ok_or("DB not ready")?;
-        let content: String = conn.query_row(
-            "SELECT content FROM pins WHERE uuid = ?1",
-            [&uuid],
-            |row| row.get(0),
-        ).map_err(|e| e.to_string())?;
+        let content: String = conn
+            .query_row("SELECT content FROM pins WHERE uuid = ?1", [&uuid], |row| {
+                row.get(0)
+            })
+            .map_err(|e| e.to_string())?;
         conn.execute("DELETE FROM pins WHERE uuid = ?1", [&uuid])
             .map_err(|e| e.to_string())?;
         content
@@ -217,13 +238,20 @@ pub fn pin_close(
         let _ = w.close();
     }
     if restore_as_tab {
-        let _ = app.emit("pin:closed-restoring", serde_json::json!({ "content": content, "uuid": uuid }));
+        let _ = app.emit(
+            "pin:closed-restoring",
+            serde_json::json!({ "content": content, "uuid": uuid }),
+        );
     }
     Ok(())
 }
 
 #[tauri::command]
-pub fn pin_get(window: WebviewWindow, state: State<AppState>, uuid: String) -> Result<PinRecord, String> {
+pub fn pin_get(
+    window: WebviewWindow,
+    state: State<AppState>,
+    uuid: String,
+) -> Result<PinRecord, String> {
     require_main_or_pin(&window)?;
     let db_guard = state.db.lock().map_err(|e| e.to_string())?;
     let conn = db_guard.as_ref().ok_or("DB not ready")?;
@@ -259,27 +287,28 @@ pub fn pin_list(window: WebviewWindow, state: State<AppState>) -> Result<Vec<Pin
         "SELECT id, uuid, content, x, y, w, h, opacity, always_on_top, origin_buffer_uuid, created_at, updated_at
          FROM pins ORDER BY created_at ASC"
     ).map_err(|e| e.to_string())?;
-    let pins = stmt.query_map([], |row| {
-        Ok(PinRecord {
-            id: row.get(0)?,
-            uuid: row.get(1)?,
-            content: row.get(2)?,
-            x: row.get(3)?,
-            y: row.get(4)?,
-            w: row.get(5)?,
-            h: row.get(6)?,
-            opacity: row.get(7)?,
-            always_on_top: row.get::<_, i64>(8)? != 0,
-            origin_buffer_uuid: row.get(9)?,
-            created_at: row.get(10)?,
-            updated_at: row.get(11)?,
+    let pins = stmt
+        .query_map([], |row| {
+            Ok(PinRecord {
+                id: row.get(0)?,
+                uuid: row.get(1)?,
+                content: row.get(2)?,
+                x: row.get(3)?,
+                y: row.get(4)?,
+                w: row.get(5)?,
+                h: row.get(6)?,
+                opacity: row.get(7)?,
+                always_on_top: row.get::<_, i64>(8)? != 0,
+                origin_buffer_uuid: row.get(9)?,
+                created_at: row.get(10)?,
+                updated_at: row.get(11)?,
+            })
         })
-    }).map_err(|e| e.to_string())?
-    .collect::<Result<Vec<_>, _>>()
-    .map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| e.to_string())?;
     Ok(pins)
 }
-
 
 pub fn clear_pins_on_startup(_app: &AppHandle, state: &AppState) {
     let db_guard = match state.db.lock() {

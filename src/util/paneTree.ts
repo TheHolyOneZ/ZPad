@@ -1,5 +1,3 @@
-
-
 import { nanoid } from "../store/nanoid";
 
 export interface LeafPane {
@@ -44,7 +42,6 @@ export function findLeafByTab(node: PaneNode, tabId: string): LeafPane | null {
   return findLeafByTab(node.first, tabId) ?? findLeafByTab(node.second, tabId);
 }
 
-
 export function replaceNode(root: PaneNode, targetId: string, replacement: PaneNode): PaneNode {
   if (root.id === targetId) return replacement;
   if (root.type === "leaf") return root;
@@ -53,7 +50,6 @@ export function replaceNode(root: PaneNode, targetId: string, replacement: PaneN
   if (first === root.first && second === root.second) return root;
   return { ...root, first, second };
 }
-
 
 export function splitLeaf(
   root: PaneNode,
@@ -74,7 +70,6 @@ export function splitLeaf(
   };
   return replaceNode(root, paneId, split);
 }
-
 
 export function removeLeaf(root: PaneNode, paneId: string): PaneNode | null {
   if (root.type === "leaf") return root.id === paneId ? null : root;
@@ -98,7 +93,6 @@ export function setRatio(root: PaneNode, splitId: string, ratio: number): PaneNo
   if (first === root.first && second === root.second) return root;
   return { ...root, first, second };
 }
-
 
 type Direction = "left" | "right" | "up" | "down";
 

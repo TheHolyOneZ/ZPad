@@ -12,7 +12,6 @@ interface PaneLeafProps {
   isMac: boolean;
   showTabStrip: boolean;
 
-
   isInSplitView: boolean;
   onNewTabInPane: () => void;
   renderEditor: (paneId: string, bufferId: string, isVisible: boolean) => ReactNode;
@@ -41,9 +40,7 @@ export function PaneLeaf({
   const setActivePane = useLayoutStore((s) => s.setActivePane);
   const activeBuf = buffers.find((b) => b.id === pane.activeTabId);
 
-
   const showPicker = pane.tabIds.length === 0 && isInSplitView;
-
 
   const showEmpty =
     !showPicker &&
@@ -71,7 +68,7 @@ export function PaneLeaf({
         />
       )}
       <div className="flex-1 min-h-0 relative">
-        {showEmpty && <EmptyStateOverlay isMac={isMac} />}
+        {showEmpty && (!isInSplitView || isActivePane) && <EmptyStateOverlay isMac={isMac} />}
         {showPicker && <EmptyPanePicker paneId={pane.id} onNewTab={onNewTabInPane} />}
         {pane.tabIds.map((bufferId) => (
           <div

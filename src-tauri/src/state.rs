@@ -1,9 +1,9 @@
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
-use std::time::Instant;
-use std::path::PathBuf;
 use dashmap::DashMap;
 use rusqlite::Connection;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 pub struct SuppressionEntry {
     pub until: Instant,
@@ -21,7 +21,6 @@ pub struct ShadowEntry {
 pub struct AppState {
     pub suppressions: Arc<DashMap<PathBuf, SuppressionEntry>>,
     pub db: Arc<Mutex<Option<Connection>>>,
-
 
     pub shadow_map: Arc<Mutex<HashMap<String, ShadowEntry>>>,
 }

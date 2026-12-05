@@ -1,10 +1,3 @@
-// Standalone bench for the large-file indexer. Mirrors the exact logic in
-// commands/large_file.rs so we can measure it without the Tauri layer.
-//
-// Run with:
-//   cargo run --release --example bench_large -- /path/to/file
-//   cargo run --example bench_large -- /path/to/file    (debug build, like `tauri dev`)
-
 use std::env;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
@@ -40,7 +33,7 @@ fn build_index(path: &Path) -> Result<RawLineIndex, String> {
                 let next_line_start = chunk_base + nl_offset as u64 + 1;
                 line_count += 1;
                 byte_after_last_newline = next_line_start;
-                if line_count % STRIDE == 0 {
+                if line_count.is_multiple_of(STRIDE) {
                     offsets.push(next_line_start);
                 }
                 search_from = nl_offset + 1;
@@ -88,8 +81,19 @@ fn main() {
     let meta = std::fs::metadata(path).expect("stat");
     let size = meta.len();
 
-    println!("file: {} ({:.2} MB)", path.display(), size as f64 / 1_000_000.0);
-    println!("build profile: {}", if cfg!(debug_assertions) { "DEBUG" } else { "RELEASE" });
+    println!(
+        "file: {} ({:.2} MB)",
+        path.display(),
+        size as f64 / 1_000_000.0
+    );
+    println!(
+        "build profile: {}",
+        if cfg!(debug_assertions) {
+            "DEBUG"
+        } else {
+            "RELEASE"
+        }
+    );
     println!();
 
     let t = Instant::now();

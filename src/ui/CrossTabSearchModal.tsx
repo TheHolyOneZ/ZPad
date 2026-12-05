@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
 import { useBufferStore } from "../store/bufferStore";
+import { Dialog } from "./primitives/Dialog";
+import { useListNav } from "./primitives/useListNav";
 
 interface CrossTabSearchModalProps {
   onJump: (bufferId: string, line: number) => void;
@@ -11,183 +13,111 @@ interface Match {
   bufferTitle: string;
   line: number;
   preview: string;
+  at: number;
 }
 
 const MAX_MATCHES = 500;
 const MAX_PER_BUFFER = 200;
 
+export function findMatches(buffers: Array<{ id: string; title: string; content: string }>, query: string): Match[] {
+  const q = query.trim();
+  if (!q) return [];
+  const lower = q.toLowerCase();
+  const out: Match[] = [];
+  for (const buf of buffers) {
+    if (out.length >= MAX_MATCHES) break;
+    const lines = buf.content.split(/\r\n|\r|\n/);
+    let perBuffer = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const at = lines[i].toLowerCase().indexOf(lower);
+      if (at === -1) continue;
+      const lead = lines[i].length - lines[i].trimStart().length;
+      out.push({ bufferId: buf.id, bufferTitle: buf.title, line: i + 1, preview: lines[i].trim().slice(0, 200), at: at - lead });
+      perBuffer++;
+      if (perBuffer >= MAX_PER_BUFFER || out.length >= MAX_MATCHES) break;
+    }
+  }
+  return out;
+}
+
+function Highlight({ text, at, len }: { text: string; at: number; len: number }) {
+  if (at < 0 || at >= text.length) return <>{text || " "}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <mark style={{ background: "var(--zp-accent-dim)", color: "inherit", borderRadius: 2 }}>{text.slice(at, at + len)}</mark>
+      {text.slice(at + len)}
+    </>
+  );
+}
+
 export function CrossTabSearchModal({ onJump, onClose }: CrossTabSearchModalProps) {
   const buffers = useBufferStore((s) => s.buffers);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState(0);
+  const deferred = useDeferredValue(query);
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const matches = useMemo(() => findMatches(buffers, deferred), [buffers, deferred]);
 
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
+  function pick(i: number) {
+    const m = matches[i];
+    if (!m) return;
+    onClose();
+    onJump(m.bufferId, m.line);
+  }
 
-  useEffect(() => {
-    setSelected(0);
-  }, [query]);
-
-  const matches: Match[] = useMemo(() => {
-    const q = query.trim();
-    if (!q) return [];
-    const lower = q.toLowerCase();
-    const out: Match[] = [];
-    for (const buf of buffers) {
-      if (out.length >= MAX_MATCHES) break;
-      const lines = buf.content.split(/\r\n|\r|\n/);
-      let perBuffer = 0;
-      for (let i = 0; i < lines.length; i++) {
-        if (lines[i].toLowerCase().includes(lower)) {
-          out.push({
-            bufferId: buf.id,
-            bufferTitle: buf.title,
-            line: i + 1,
-            preview: lines[i].trim().slice(0, 200),
-          });
-          perBuffer++;
-          if (perBuffer >= MAX_PER_BUFFER) break;
-          if (out.length >= MAX_MATCHES) break;
-        }
-      }
-    }
-    return out;
-  }, [query, buffers]);
-
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setSelected((s) => Math.min(s + 1, matches.length - 1));
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setSelected((s) => Math.max(s - 1, 0));
-      } else if (e.key === "Enter") {
-        const m = matches[selected];
-        if (m) { onJump(m.bufferId, m.line); onClose(); }
-      } else if (e.key === "Tab") {
-        const root = dialogRef.current;
-        if (!root) return;
-        const focusables = root.querySelectorAll<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        );
-        if (focusables.length === 0) return;
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        const active = document.activeElement as HTMLElement | null;
-        if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); }
-        else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [matches, selected, onJump, onClose]);
-
-  useEffect(() => {
-    const el = listRef.current?.querySelector(`[data-idx="${selected}"]`);
-    el?.scrollIntoView({ block: "nearest" });
-  }, [selected]);
+  const nav = useListNav(matches.length, deferred, pick);
+  const tabs = buffers.length;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center"
-      style={{ paddingTop: "12vh", background: "rgba(0,0,0,0.35)" }}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-    >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Search across all tabs"
-        className="zp-glass-2 rounded-xl border border-[var(--zp-border-strong)] overflow-hidden"
-        style={{ width: 640, maxHeight: "70vh", boxShadow: "var(--zp-shadow-2)", display: "flex", flexDirection: "column" }}
-      >
-        <div className="p-3 border-b border-[var(--zp-border-hair)]">
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="w-full px-3 py-2 text-sm rounded-lg outline-none"
-            style={{
-              background: "rgba(255,255,255,0.07)",
-              border: "1px solid var(--zp-border-strong)",
-              color: "var(--zp-text-1)",
-              fontFamily: "var(--font-ui)",
-            }}
-            placeholder="Search all open tabs…"
-            onFocus={(e) => {
-              e.currentTarget.style.outline = "2px solid var(--zp-accent)";
-              e.currentTarget.style.borderColor = "transparent";
-            }}
-            onBlur={(e) => {
-              e.currentTarget.style.outline = "";
-              e.currentTarget.style.borderColor = "var(--zp-border-strong)";
-            }}
-          />
-        </div>
-
-        <div ref={listRef} className="overflow-y-auto flex-1" style={{ scrollbarWidth: "thin" }}>
-          {query.trim() === "" ? (
-            <div className="p-6 text-center text-sm" style={{ color: "var(--zp-text-3)", fontFamily: "var(--font-ui)" }}>
-              Type to search across {buffers.length} open tab{buffers.length === 1 ? "" : "s"}.
-            </div>
-          ) : matches.length === 0 ? (
-            <div className="p-6 text-center text-sm" style={{ color: "var(--zp-text-3)", fontFamily: "var(--font-ui)" }}>
-              No matches.
-            </div>
-          ) : (
-            matches.map((m, i) => (
-              <div
-                key={`${m.bufferId}-${m.line}-${i}`}
-                data-idx={i}
-                className="flex items-baseline gap-3 px-4 py-2 cursor-pointer transition-colors"
-                style={{
-                  background: i === selected ? "rgba(122,162,255,0.10)" : "transparent",
-                  borderLeft: i === selected ? "2px solid var(--zp-accent)" : "2px solid transparent",
-                }}
-                onClick={() => { onJump(m.bufferId, m.line); onClose(); }}
-                onMouseEnter={() => setSelected(i)}
-              >
-                <span
-                  className="text-xs shrink-0 truncate"
-                  style={{ color: "var(--zp-text-2)", fontFamily: "var(--font-ui)", maxWidth: 160 }}
-                  title={m.bufferTitle}
-                >
-                  {m.bufferTitle}
-                </span>
-                <span
-                  className="text-xs shrink-0 tabular-nums"
-                  style={{ color: "var(--zp-text-3)", fontFamily: "var(--font-mono)" }}
-                >
-                  :{m.line}
-                </span>
-                <span
-                  className="text-xs flex-1 truncate"
-                  style={{ color: "var(--zp-text-1)", fontFamily: "var(--font-mono)" }}
-                >
-                  {m.preview || " "}
-                </span>
-              </div>
-            ))
-          )}
-        </div>
-
-        <div
-          className="px-4 py-2 border-t border-[var(--zp-border-hair)] flex items-center gap-3 text-xs"
-          style={{ color: "var(--zp-text-3)", fontFamily: "var(--font-ui)" }}
-        >
-          <span>{matches.length} match{matches.length === 1 ? "" : "es"}</span>
-          <span className="ml-auto">↑↓ navigate</span>
-          <span>↵ open</span>
-          <span>Esc close</span>
-        </div>
+    <Dialog onClose={onClose} label="Search all open tabs" placement="top" initialFocus={inputRef} width={680}>
+      <div className="zp-searchbar">
+        <input
+          ref={inputRef}
+          className="zp-field"
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={nav.onKeyDown}
+          placeholder={`Search ${tabs} open ${tabs === 1 ? "tab" : "tabs"}`}
+          aria-label="Search all open tabs"
+          aria-controls="xtab-list"
+        />
       </div>
-    </div>
+      <div ref={nav.listRef} id="xtab-list" role="listbox" aria-label="Matches" className="zp-list" style={{ maxHeight: "55vh" }}>
+        {deferred.trim() === "" ? (
+          <div className="zp-empty">Matches from every open tab show up here, one row per line.</div>
+        ) : matches.length === 0 ? (
+          <div className="zp-empty">Nothing in your open tabs matches "{deferred.trim()}".</div>
+        ) : (
+          matches.map((m, i) => (
+            <div
+              key={`${m.bufferId}-${m.line}-${i}`}
+              data-idx={i}
+              role="option"
+              aria-selected={i === nav.selected}
+              className="zp-row"
+              style={{ alignItems: "baseline", paddingTop: 6, paddingBottom: 6 }}
+              onClick={() => pick(i)}
+              onMouseMove={() => nav.setSelected(i)}
+            >
+              <span className="zp-row-meta" style={{ width: 150, overflow: "hidden", textOverflow: "ellipsis" }} title={m.bufferTitle}>
+                {m.bufferTitle}
+              </span>
+              <span className="zp-row-meta" style={{ width: 44, textAlign: "right", fontFamily: "var(--font-mono)" }}>{m.line}</span>
+              <span className="zp-row-title" style={{ flex: 1, fontFamily: "var(--font-mono)", fontSize: 12.5 }}>
+                <Highlight text={m.preview} at={m.at} len={deferred.trim().length} />
+              </span>
+            </div>
+          ))
+        )}
+      </div>
+      <div className="zp-dialog-foot">
+        <span style={{ fontVariantNumeric: "tabular-nums" }}>
+          {matches.length === MAX_MATCHES ? `First ${MAX_MATCHES} matches` : `${matches.length} ${matches.length === 1 ? "match" : "matches"}`}
+        </span>
+        <span style={{ marginLeft: "auto" }}><kbd className="zp-kbd">Enter</kbd>jump</span>
+        <span><kbd className="zp-kbd">Esc</kbd>close</span>
+      </div>
+    </Dialog>
   );
 }

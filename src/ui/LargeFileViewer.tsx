@@ -5,9 +5,7 @@ const FETCH_COUNT = 120;
 const OVERSCAN = 20;
 const LOAD_MORE_BYTES = 2_000;
 
-
 const MAX_CSS_PX = 30_000_000;
-
 
 const MAX_DISPLAY_CHARS = 1000;
 
@@ -24,7 +22,6 @@ interface Props {
   encoding: string;
   fontSize?: number;
 }
-
 
 type ExtendedState = Map<number, { extraText: string; loadedBytes: number; hasMore: boolean }>;
 
@@ -45,7 +42,6 @@ export function LargeFileViewer({ path, totalBytes, encoding, fontSize = 13 }: P
 
   const lineH = Math.round(fontSize * 1.46);
 
-
   useEffect(() => {
     setIndexing(true);
     setError(null);
@@ -65,7 +61,6 @@ export function LargeFileViewer({ path, totalBytes, encoding, fontSize = 13 }: P
         setIndexing(false);
       });
   }, [path, totalBytes]);
-
 
   const handleLoadMore = useCallback((lineNum: number, line: LineSlice) => {
     if (loadingMoreRef.current.has(lineNum)) return;
@@ -92,7 +87,6 @@ export function LargeFileViewer({ path, totalBytes, encoding, fontSize = 13 }: P
       .finally(() => { loadingMoreRef.current.delete(lineNum); });
   }, [path, extended]);
 
-
   function getScrollMetrics(total: number) {
     const logicalPx = total * lineH;
     const cssHeight = Math.min(logicalPx, MAX_CSS_PX);
@@ -107,7 +101,6 @@ export function LargeFileViewer({ path, totalBytes, encoding, fontSize = 13 }: P
   function logicalToCss(logicalTop: number, scale: number) {
     return scale < 1 ? logicalTop * scale : logicalTop;
   }
-
 
   const fetchVisible = useCallback(
     (logicalScrollTop: number, containerH: number, total: number) => {
@@ -135,7 +128,6 @@ export function LargeFileViewer({ path, totalBytes, encoding, fontSize = 13 }: P
     }
   }, [indexing, totalLines, fetchVisible]);
 
-
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -147,7 +139,6 @@ export function LargeFileViewer({ path, totalBytes, encoding, fontSize = 13 }: P
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-
 
   const handleScroll = useCallback(() => {
     if (rafRef.current !== null) return;
@@ -161,10 +152,7 @@ export function LargeFileViewer({ path, totalBytes, encoding, fontSize = 13 }: P
       const logical = cssToLogical(el.scrollTop, scale);
       fetchVisible(logical, containerHRef.current, totalLines);
     });
-
-
   }, [fetchVisible, totalLines]);
-
 
   const { cssHeight, scale } = getScrollMetrics(totalLines);
 
@@ -224,7 +212,6 @@ export function LargeFileViewer({ path, totalBytes, encoding, fontSize = 13 }: P
           lineHeight: `${lineH}px`,
           color: "var(--zp-text-1)",
 
-
           marginRight: 14,
           marginBottom: 14,
         }}
@@ -248,7 +235,6 @@ export function LargeFileViewer({ path, totalBytes, encoding, fontSize = 13 }: P
                   ? line.full_length - (ext?.loadedBytes ?? line.loaded_bytes)
                   : 0;
 
-
                 const displayBase = line.text.length > MAX_DISPLAY_CHARS
                   ? line.text.slice(0, MAX_DISPLAY_CHARS)
                   : line.text;
@@ -264,8 +250,6 @@ export function LargeFileViewer({ path, totalBytes, encoding, fontSize = 13 }: P
                       display: "flex",
                       height: lineH,
                       alignItems: "center",
-
-
                     }}
                   >
                     <span
@@ -279,7 +263,6 @@ export function LargeFileViewer({ path, totalBytes, encoding, fontSize = 13 }: P
                         flexShrink: 0,
                         fontSize: fontSize - 1,
 
-
                         position: "sticky",
                         left: 0,
                         zIndex: 2,
@@ -292,10 +275,8 @@ export function LargeFileViewer({ path, totalBytes, encoding, fontSize = 13 }: P
                       style={{
                         whiteSpace: "pre",
 
-
                         flexShrink: 0,
                         contain: "layout style paint",
-
 
                         paddingRight: line.truncated ? 220 : 0,
                       }}
@@ -321,7 +302,6 @@ export function LargeFileViewer({ path, totalBytes, encoding, fontSize = 13 }: P
                           whiteSpace: "nowrap",
                           flexShrink: 0,
                           userSelect: "none",
-
 
                           position: "sticky",
                           right: 0,

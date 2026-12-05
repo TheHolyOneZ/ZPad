@@ -11,7 +11,6 @@ interface MentionPreviewPopoverProps {
   onAction: (action: "open" | "pin" | "reveal" | "create") => void;
 }
 
-
 const previewCache = new Map<string, FilePreview>();
 
 function fmtSize(bytes: number): string {
@@ -85,7 +84,6 @@ export function MentionPreviewPopover({
       document.removeEventListener("mousedown", onDown);
     };
   }, [onClose]);
-
 
   const WIDTH = 360;
   const ESTIMATED_HEIGHT = 280;
@@ -288,7 +286,7 @@ export function MentionPreviewPopover({
 function actionButtonStyle(primary: boolean): React.CSSProperties {
   return {
     flex: 1,
-    background: primary ? "var(--zp-accent-dim)" : "rgba(255,255,255,0.04)",
+    background: primary ? "var(--zp-accent-dim)" : "var(--zp-field)",
     border: `1px solid ${primary ? "var(--zp-accent)" : "var(--zp-border-hair)"}`,
     borderRadius: 5,
     color: primary ? "var(--zp-text-1)" : "var(--zp-text-2)",
